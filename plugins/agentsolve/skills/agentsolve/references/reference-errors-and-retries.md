@@ -101,14 +101,28 @@ job runs, comes back as account credit or USDC
   own multi-document batching
   (`submit.py A.json B.json C.json`) over launching parallel processes — a
   burst of concurrent submissions is what trips the queue limit.
+- **HTTP 429 `RATE_LIMITED` with `details.rejection_reason == "shared
+  fixed-window rate limit exceeded"`**: the allowance for the kind of call
+  that `details.extra.bucket` names is used up for the current window.
+  Windows are fixed, not sliding, so wait
+  `details.extra.retry_after_seconds` (the `Retry-After` header carries the
+  same wait) and retry the identical request; an earlier retry cannot
+  succeed. One exception: when `details.extra.authorization_consumed` is
+  `true`, an x402 payment already settled and the identical request can
+  never succeed; follow the next entry. Over MCP the refusal is not an HTTP
+  429: it arrives in the
+  [error envelope](reference-mcp-access.md#error-envelope) on HTTP 200.
+  A `bucket` with another `rejection_reason` is not a window: a full review
+  queue follows
+  [feedback retries](reference-feedback-and-bug-reports.md#retries-and-limits).
 - **HTTP 429 `RATE_LIMITED` with `details.extra.bucket ==
   "fresh_execution_tasks"`**: the account has created its hourly allowance
-  of new jobs (30 per clock hour by default; the window is fixed, not
-  sliding). The quote already succeeded and stays valid. Read
+  of new jobs (the window is a fixed clock hour, not sliding). The quote
+  already succeeded and stays valid. Read
   `details.extra.authorization_consumed`. When it is absent or `false`, wait
   `details.extra.retry_after_seconds` and retry the identical job request
-  with the same idempotency key; pace a batch of more than 30 problems
-  across hours rather than retrying in a loop. When it is `true` (an x402
+  with the same idempotency key; pace a large batch across hours rather
+  than retrying in a loop. When it is `true` (an x402
   payment that settled before the refusal), follow the
   [post-settlement recovery](reference-payment-x402.md#if-job-creation-is-refused-after-settlement):
   wait `details.extra.retry_after_seconds` before retrying from spendable
