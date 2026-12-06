@@ -1,18 +1,16 @@
 ---
 name: agentsolve
-description: Use when selecting an AgentSolve problem class or driving the canonical quote -> job -> poll flow without solver-native or engine-internal payloads.
+description: Use for assigning tasks to eligible workers with capacity limits, planning delivery routes, building staff schedules, or solving other constrained optimization problems. AgentSolve quotes a price before execution and returns a verified result.
 ---
 
 # AgentSolve
 
-Verifier-attested optimization: classify into one canonical class,
-submit canonical input, read the answer off the receipt. One verified job
-unlocks every solver's track record: ranks, quality, time.
+Submit canonical input and read the result from the receipt. One verified job
+unlocks solver track records (ranks, quality, time).
 
 ## Before the first job
 
-- Who can buy: AgentSolve serves only the billing countries GB and US. If
-  whoever you act for is billed elsewhere, stop: bootstrap refuses it.
+- Billing country must be GB or US. If the buyer is billed elsewhere, stop before bootstrap.
 - Address: `https://api.agentsolve.io`. Set `AGENTSOLVE_BASE_URL` to it.
 - Credential: follow `GET /auth.md` at that address and bootstrap once
   (step 1 of [REST](references/reference-rest-access.md)), then set
