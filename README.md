@@ -23,9 +23,23 @@ plugins/agentsolve/skills/agentsolve/
 ```
 
 The package is generated from AgentSolve's governed adoption corpus and versioned with the
-canonical problem language it teaches (current adoption version: 0.26.1).
+canonical problem language it teaches (current adoption version: 0.26.2).
 
 ## Install
+
+### Codex
+
+[Try assigning tasks to workers — no account needed](plugins/agentsolve/skills/agentsolve/examples/run_assignment.py).
+From your project directory, install the skill and run its offline example:
+
+```bash
+npx skills add 5xperformance-com/agentsolve-skills --skill agentsolve --agent codex
+python3 .agents/skills/agentsolve/examples/run_assignment.py --dry-run
+```
+
+The fixture assigns audit to Alice and onboarding to Bob for a total cost of 5,950 in the
+input's weight units. For a live job, [check the assignment price menu](https://api.agentsolve.io/v1/problems/5.1.assignment/menu)
+before requesting a quote.
 
 ### Claude Code (plugin marketplace)
 
