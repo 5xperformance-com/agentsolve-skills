@@ -47,7 +47,7 @@ PAYLOAD = {
 
 DRY_RESULT = {
     "solver_status": "OPTIMAL",
-    "objective_value": 151.25,
+    "objective_value": 165.0,
     "order_quantities": {"meal_kit_a": 35},
 }
 
