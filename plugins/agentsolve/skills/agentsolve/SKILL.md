@@ -29,18 +29,19 @@ The same connection covers [14 problem classes](https://agentsolve.io/docs/probl
 | a native instance file and a shell | nothing: run the tools below |
 | a problem in words | [class selection](references/class-selection.md), that class's reference, then [REST](references/reference-rest-access.md) or [MCP](references/reference-mcp-access.md) |
 
-REST and MCP are one flow: classify, draft canonical `input` from the
-selected class's reference, quote with a `policy`, create the job with an
-explicit routing mode (`selected_algorithms` with one id, or 2–10 for a
-portfolio, or `auto_route: true`) and exactly one available
-`payment_requirement` option, poll until terminal, then read output and
-receipt together. The access page shows every request body and result
-field; never learn one from the tools' source or examples. Open another
-reference only when its condition in the last table holds.
+For REST or MCP, classify the request, model the input and quote with a `policy`.
+Create the job with `selected_algorithms` (one solver or 2–10 for a portfolio) or
+`auto_route: true` and one available `payment_requirement` option. Poll until
+terminal, then read output and receipt. Use the access reference for request bodies.
 
 ## Native instance files
 
-Run `python tools/solve.py FILE1 FILE2 ... --out-dir DIR` once for the whole batch. It translates, quotes, submits and polls. Read the final answer block for the objective, validity, engine, certificate, price and receipt ID. Solution values are in `FILE.result.json`. For accepted formats, wallet signing, solver selection and output files, follow the [native file guide](references/reference-native-formats.md).
+Run `python tools/solve.py FILE1 FILE2 ... --out-dir DIR` once per batch.
+`tools/translate.py` converts files locally. `tools/submit.py` submits an existing model.
+By default the CLI uses the quoted default solver. `--select` takes quoted
+`solver_admission_id` values, not engine names. `--portfolio` runs all eligible
+candidates on a claimed account. For wallet signing, output files and the receipt-backed
+answer block, follow the [native file guide](references/reference-native-formats.md).
 
 ## Stop rules — read the receipt
 
