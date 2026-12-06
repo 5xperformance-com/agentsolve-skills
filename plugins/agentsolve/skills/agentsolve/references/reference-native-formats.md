@@ -62,3 +62,30 @@ stops with an explicit confirmation handoff instead of submitting.
 
 The other classes have no dominant community interchange format;
 write their canonical payloads directly from the problem-type references.
+
+## Run translated instances
+
+`python tools/solve.py FILE1 FILE2 ... --out-dir DIR` translates TSPLIB
+`.tsp`/`.atsp`, CVRPLIB `.vrp`, MPS `.mps`/`.mps.gz`, PSPLIB `.sm`, and
+Taillard files in the supported dialects. It rejects unknown dialects, then for accepted inputs it quotes,
+pays, submits, polls, and writes `FILE.result.json` (plus a TSP `.tour` or
+CVRP `.sol`) in ONE foreground call ending in a receipt-backed answer block. Submit
+every document in that one invocation: it absorbs rate-limit backoff, and
+parallel processes trip queue limits. The block states best objective,
+engine, certificate, validity, price and receipt id: never re-read
+artifacts, receipts or logs for them. Solution values
+and the receipt are in `FILE.result.json` under `job.output` and
+`job.routing_receipt`.
+
+- x402: the tools sign nothing. They write the quote's payment template to
+  `STEM.x402.json` beside the results and exit with status 3. Have your
+  wallet sign it in place, then re-run the same command with
+  `--x402-payment STEM.x402.json`.
+- Routing: default is the quote's default engine. `--portfolio` runs every
+  eligible candidate and needs a claimed account; `--select` takes quoted
+  `solver_admission_id` values, not engine names; `--auto-route` is the
+  other explicit mode.
+- See `python tools/solve.py --help` for other flags. `tools/submit.py` drives
+  already-canonical documents and `tools/translate.py` translates without
+  submitting; in a network-restricted sandbox, allow the AgentSolve base
+  URL.

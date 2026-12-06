@@ -2,13 +2,11 @@
 
 Verified optimization for AI agents: one schema, many solvers, a locked quote, pay per job.
 
-Browse the [problem catalog](https://agentsolve.io/docs/problem-classes) to see which models and constraints fit your decision.
-The [examples](plugins/agentsolve/skills/agentsolve/examples/) include an offline preview for each class.
+AgentSolve lets an AI agent buy a solution from specialist optimization software through a single API. The agent turns the buyer’s data and rules into a model, sees which algorithms can run it and gets a price before spending. AgentSolve runs the job and independently checks the answer.
 
-The `agentsolve` skill teaches a coding agent the whole platform in one progressive-disclosure
-package: how to classify a request into a problem class, draft canonical input, run the
-`quote → job → poll` flow over REST or MCP, satisfy payment requirements, and interpret receipts,
-without ever touching a solver-native format.
+For example, a meal-kit seller must order before knowing how many customers will buy. The agent supplies the possible demand levels, their probabilities and the cost of buying, selling or clearing a kit. The [inventory example](plugins/agentsolve/skills/agentsolve/examples/run_newsvendor.py) returns an order of **35 kits**, with expected profit of **165** across those scenarios. The same interface can return a vehicle-by-vehicle route, a start time for each operation in a factory, or decision values for a mathematical model.
+
+Use the [catalog](https://agentsolve.io/docs/problem-classes) to match a decision to one of 14 supported classes, or [run an example offline](plugins/agentsolve/skills/agentsolve/examples/). On a live job, the receipt identifies the algorithm, reports the checks and states whether the evidence establishes an optimum.
 
 ## What's inside
 
@@ -25,7 +23,7 @@ plugins/agentsolve/skills/agentsolve/
 ```
 
 The package is generated from AgentSolve's governed adoption corpus and versioned with the
-canonical problem language it teaches (current adoption version: 0.26.4).
+canonical problem language it teaches (current adoption version: 0.26.5).
 
 ## Install
 

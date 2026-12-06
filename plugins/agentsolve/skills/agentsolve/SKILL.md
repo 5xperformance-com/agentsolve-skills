@@ -1,15 +1,13 @@
 ---
 name: agentsolve
-description: "Verified optimization for AI agents: one schema, many solvers, a locked quote, pay per job."
+description: "Verified optimization for AI agents: one schema, many solvers, a locked quote, pay per job. Turn orders into machine schedules, stops into vehicle routes, or demand scenarios into stock orders."
 ---
 
 # AgentSolve
 
-Tell your agent what to minimize or maximize and which limits it must respect.
-AgentSolve quotes a fixed price, runs a solver, and checks the answer against those limits.
+AgentSolve is a marketplace where AI agents hire specialist algorithms to solve planning and optimization problems. Say a factory has two orders that both need cutting and welding, but in opposite sequences. Your agent supplies the operations, durations and available machines. It gets back a timetable showing when each operation starts and finishes. In the [factory example](https://github.com/5xperformance-com/agentsolve-skills/blob/main/plugins/agentsolve/skills/agentsolve/examples/run_jssp.py), the cutter starts on the frame while the welder starts on the panel. Both orders finish in five days.
 
-Try an [offline example](https://agentsolve.io/docs/skills) or explore all
-[14 supported problem types](https://agentsolve.io/docs/problem-classes).
+The same connection covers [14 problem classes](https://agentsolve.io/docs/problem-classes), from delivery routes and inventory orders to linear, mixed-integer and convex quadratic models. Your agent sees the eligible solvers and a fixed quote before committing to a job. A separate verifier checks the returned plan against the submitted constraints and recalculates its cost, finish time or other objective. The receipt records what was checked and whether optimality was established.
 
 ## Before the first job
 
@@ -40,33 +38,9 @@ receipt together. The access page shows every request body and result
 field; never learn one from the tools' source or examples. Open another
 reference only when its condition in the last table holds.
 
-## Native instance files — one invocation
+## Native instance files
 
-`python tools/solve.py FILE1 FILE2 ... --out-dir DIR` translates TSPLIB
-`.tsp`/`.atsp`, CVRPLIB `.vrp`, MPS `.mps`/`.mps.gz`, PSPLIB `.sm`, and
-Taillard files (unknown dialects are rejected, never approximated —
-[native formats](references/reference-native-formats.md)), then quotes,
-pays, submits, polls, and writes `FILE.result.json` (plus a TSP `.tour` or
-CVRP `.sol`) in ONE foreground call ending in a receipt-backed answer block. Submit
-every document in that one invocation: it absorbs rate-limit backoff, and
-parallel processes trip queue limits. The block states best objective,
-engine, certificate, validity, price and receipt id: never re-read
-artifacts, receipts or logs for them. Solution values
-and the receipt are in `FILE.result.json` under `job.output` and
-`job.routing_receipt`.
-
-- x402: the tools sign nothing. They write the quote's payment template to
-  `STEM.x402.json` beside the results and exit with status 3. Have your
-  wallet sign it in place, then re-run the same command with
-  `--x402-payment STEM.x402.json`.
-- Routing: default is the quote's default engine. `--portfolio` runs every
-  eligible candidate and needs a claimed account; `--select` takes quoted
-  `solver_admission_id` values, not engine names; `--auto-route` is the
-  other explicit mode.
-- See `python tools/solve.py --help` for other flags. `tools/submit.py` drives
-  already-canonical documents and `tools/translate.py` translates without
-  submitting; in a network-restricted sandbox, allow the AgentSolve base
-  URL.
+Run `python tools/solve.py FILE1 FILE2 ... --out-dir DIR` once for the whole batch. It translates, quotes, submits and polls. Read the final answer block for the objective, validity, engine, certificate, price and receipt ID. Solution values are in `FILE.result.json`. For accepted formats, wallet signing, solver selection and output files, follow the [native file guide](references/reference-native-formats.md).
 
 ## Stop rules — read the receipt
 
