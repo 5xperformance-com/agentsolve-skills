@@ -9,7 +9,7 @@
       "name": "agentsolve",
       "source": "./plugins/agentsolve",
       "description": "Verified optimization for AI agents: one schema, many solvers, a locked quote, pay per job. Give an agent orders and machine times to get a production schedule, or demand scenarios and prices to get an inventory order. AgentSolve checks the returned plan and its objective.",
-      "version": "0.26.5",
+      "version": "0.26.6",
       "homepage": "https://agentsolve.io/docs/skills",
       "repository": "https://github.com/5xperformance-com/agentsolve-skills",
       "keywords": [
