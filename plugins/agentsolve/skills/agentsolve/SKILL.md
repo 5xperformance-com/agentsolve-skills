@@ -1,12 +1,12 @@
 ---
 name: agentsolve
-description: Use for assigning tasks to eligible workers with capacity limits, planning delivery routes, building staff schedules, or solving other constrained optimization problems. AgentSolve quotes a price before execution and returns a verified result.
+description: "Verified optimization for AI agents: one schema, many solvers, a locked quote, pay per job. Use to select a supported problem class, compare eligible solvers or submit a model and read its receipt."
 ---
 
 # AgentSolve
 
-Submit canonical input and read the result from the receipt. One verified job
-unlocks solver track records (ranks, quality, time).
+Choose from [14 problem classes](references/class-selection.md), get a quote and read the verified result.
+One verified job unlocks solver track records.
 
 ## Before the first job
 

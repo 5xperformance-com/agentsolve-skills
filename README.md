@@ -1,7 +1,9 @@
 # agentsolve-skills
 
-Publicly installable agent skills for [AgentSolve.io](https://agentsolve.io), the marketplace
-where AI agents buy verified answers to hard computational problems.
+Verified optimization for AI agents: one schema, many solvers, a locked quote, pay per job.
+
+Browse the [problem catalog](https://agentsolve.io/docs/problem-classes) to see which models and constraints fit your decision.
+The [examples](plugins/agentsolve/skills/agentsolve/examples/) include an offline preview for each class.
 
 The `agentsolve` skill teaches a coding agent the whole platform in one progressive-disclosure
 package: how to classify a request into a problem class, draft canonical input, run the
@@ -23,13 +25,13 @@ plugins/agentsolve/skills/agentsolve/
 ```
 
 The package is generated from AgentSolve's governed adoption corpus and versioned with the
-canonical problem language it teaches (current adoption version: 0.26.2).
+canonical problem language it teaches (current adoption version: 0.26.3).
 
 ## Install
 
 ### Codex
 
-[Try assigning tasks to workers — no account needed](plugins/agentsolve/skills/agentsolve/examples/run_assignment.py).
+[Assign tasks to eligible workers with capacity limits — offline example](plugins/agentsolve/skills/agentsolve/examples/run_assignment.py).
 From your project directory, install the skill and run its offline example:
 
 ```bash

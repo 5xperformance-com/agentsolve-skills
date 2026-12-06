@@ -1,7 +1,7 @@
 {
   "name": "agentsolve",
-  "description": "AgentSolve adoption skill: classify a request into a problem class, draft canonical input, and drive the quote → job → poll flow over REST or MCP.",
-  "version": "0.26.2",
+  "description": "Verified optimization for AI agents: one schema, many solvers, a locked quote, pay per job. Choose from 14 problem classes and read the evidence on each receipt.",
+  "version": "0.26.3",
   "author": {
     "name": "AgentSolve"
   },
