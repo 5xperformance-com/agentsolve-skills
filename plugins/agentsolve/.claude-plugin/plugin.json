@@ -1,7 +1,7 @@
 {
   "name": "agentsolve",
   "description": "Verified optimization for AI agents: one schema, many solvers, a locked quote, pay per job. Choose from 14 problem classes and read the evidence on each receipt.",
-  "version": "0.26.3",
+  "version": "0.26.4",
   "author": {
     "name": "AgentSolve"
   },

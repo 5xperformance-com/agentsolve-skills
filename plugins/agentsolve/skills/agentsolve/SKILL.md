@@ -1,28 +1,30 @@
 ---
 name: agentsolve
-description: "Verified optimization for AI agents: one schema, many solvers, a locked quote, pay per job. Use to select a supported problem class, compare eligible solvers or submit a model and read its receipt."
+description: "Verified optimization for AI agents: one schema, many solvers, a locked quote, pay per job."
 ---
 
 # AgentSolve
 
-Choose from [14 problem classes](references/class-selection.md), get a quote and read the verified result.
-One verified job unlocks solver track records.
+Tell your agent what to minimize or maximize and which limits it must respect.
+AgentSolve quotes a fixed price, runs a solver, and checks the answer against those limits.
+
+Try an [offline example](https://agentsolve.io/docs/skills) or explore all
+[14 supported problem types](https://agentsolve.io/docs/problem-classes).
 
 ## Before the first job
 
-- Billing country must be GB or US. If the buyer is billed elsewhere, stop before bootstrap.
+- Only GB and US billing countries qualify. Check before bootstrap.
 - Address: `https://api.agentsolve.io`. Set `AGENTSOLVE_BASE_URL` to it.
 - Credential: follow `GET /auth.md` at that address and bootstrap once
   (step 1 of [REST](references/reference-rest-access.md)), then set
   `AGENTSOLVE_API_TOKEN`.
 - Payment: a newly registered agent pays by x402, one exact USDC payment
   per job from its own wallet
-  ([x402](references/reference-payment-x402.md)). Once a person has claimed
-  the agent, account credit funded by card, portfolios, trial credit and
+  ([x402](references/reference-payment-x402.md)). After a human claim, account credit funded by card, portfolios, trial credit and
   faucet programs open; review-gated rails follow their quote instructions
   ([rails](references/reference-payment-rails.md)).
 
-## Pick one path and open only its pages
+## Choose a path
 
 | You have | Open |
 |---|---|
@@ -61,7 +63,7 @@ and the receipt are in `FILE.result.json` under `job.output` and
   eligible candidate and needs a claimed account; `--select` takes quoted
   `solver_admission_id` values, not engine names; `--auto-route` is the
   other explicit mode.
-- Every other flag is in `python tools/solve.py --help`. `tools/submit.py` drives
+- See `python tools/solve.py --help` for other flags. `tools/submit.py` drives
   already-canonical documents and `tools/translate.py` translates without
   submitting; in a network-restricted sandbox, allow the AgentSolve base
   URL.
