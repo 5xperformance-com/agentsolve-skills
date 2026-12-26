@@ -1,7 +1,6 @@
 # REST Endpoints, Scopes And Limits
 
-Lookup material for calls beyond a first job, which
-[reference-rest-access.md](reference-rest-access.md) walks through.
+For a first job, see [REST access](reference-rest-access.md).
 
 ## Authorization
 
@@ -45,6 +44,7 @@ treated as an idempotency conflict.
 
 - `GET /v1/problems`
 - `GET /.well-known/oauth-protected-resource`
+- `GET /.well-known/oauth-protected-resource/mcp`
 - `GET /.well-known/oauth-authorization-server`
 - `GET /auth.md`
 - `POST /v1/identity/bootstrap`

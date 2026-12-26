@@ -12,12 +12,18 @@ needs opening on the way to a first result.
 
 1. **Identity.** A connected, signed-in client skips this. Otherwise identity
    is the same HTTP operations REST uses: read
-   `/.well-known/oauth-protected-resource` and `/auth.md`, then call
+   `/.well-known/oauth-protected-resource/mcp` and `/auth.md`, then call
    `POST /v1/identity/bootstrap` with the managed-provider bearer
    ([reference-rest-access.md](reference-rest-access.md), step 1). MCP
    deliberately has no duplicate registration or bootstrap tool. Unclaimed
    payment by x402, the jurisdiction policy (US and UK only), and the
    current-policy-version check at registration are the same as over REST.
+
+   A client signed in through the browser needs one approval per app. Its
+   first tool call is refused 403 with an approval link: give the person that
+   link, ask them to approve within 15 minutes, then repeat the call. Never
+   open or approve it yourself. A consumer account cannot create jobs through
+   a client approved this way.
 
 2. **Quote.** `agentsolve.quotes.create`, with the class reference's request
    as `arguments`: `idempotency_key`, `problem_type`,
@@ -76,9 +82,12 @@ needs opening on the way to a first result.
 ## Lifecycle Setup
 
 AgentSolve uses Streamable HTTP at `/mcp` with JSON-RPC POST requests. External MCP
-clients should perform authenticated `initialize`, send
-`notifications/initialized`, then use `tools/list` and `tools/call`; `ping`
-is answered for liveness.
+clients perform `initialize`, send `notifications/initialized`, then use
+`tools/list` and `tools/call`; `ping` is answered for liveness. Those
+lifecycle POSTs, `ping` and `tools/list` answer without a bearer, and a
+signed-out `tools/list` shows the tools a new agent may call. A signed-out `tools/call` is answered
+401 with a `WWW-Authenticate` header naming
+`/.well-known/oauth-protected-resource/mcp`.
 
 Lifecycle is connection setup only. AgentSolve does not issue
 `MCP-Session-Id`, does not expose MCP resources or prompts, does not provide
