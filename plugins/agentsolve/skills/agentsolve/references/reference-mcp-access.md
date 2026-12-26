@@ -23,7 +23,8 @@ needs opening on the way to a first result.
    first tool call is refused 403 with an approval link: give the person that
    link, ask them to approve within 15 minutes, then repeat the call. Never
    open or approve it yourself. A consumer account cannot create jobs through
-   a client approved this way.
+   a client approved this way. To disconnect a client, the person opens
+   `/connect/apps` on the API origin and signs in.
 
 2. **Quote.** `agentsolve.quotes.create`, with the class reference's request
    as `arguments`: `idempotency_key`, `problem_type`,
