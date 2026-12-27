@@ -1,13 +1,15 @@
 # Problem Type: Variable-Sized Bin Packing
 
-Canonical schema versions:
-
-- Input: `9.3.bin_packing.input.v3`
-- Output: `9.3.bin_packing.output.v2`
+Input `9.3.bin_packing.input.v3`, output `9.3.bin_packing.output.v2`.
 
 Use `9.3.bin_packing` to partition indivisible, positive-integer-size items into
 priced bins drawn from one or more bin types, minimizing the total cost of the
 bins used, optionally keeping conflicting item pairs in separate bins.
+
+To buy, follow [how to buy](reference-how-to-buy.md); it says what each field
+around `input` does.
+
+Worked example: [bars to cut, from a table](example-bars-to-cut.md).
 
 ## Customer Phrasing
 
@@ -34,6 +36,27 @@ bins used, optionally keeping conflicting item pairs in separate bins.
 - `candidate_bins` is accepted only with `verify_only` and must be an exact
   partition.
 
+## Example Request
+
+```json
+{
+  "idempotency_key": "quote-bin-packing-001",
+  "problem_type": "9.3.bin_packing",
+  "problem_schema_version": "9.3.bin_packing.input.v3",
+  "input": {
+    "bin_types": [{"capacity": 5, "cost": 1}, {"capacity": 12, "cost": 3}],
+    "items": [
+      {"id": "a", "size": 8},
+      {"id": "b", "size": 4},
+      {"id": "c", "size": 3},
+      {"id": "d", "size": 3}
+    ]
+  },
+  "policy": {"max_price_usdc": "0.50"},
+  "requested_ttl_seconds": 900
+}
+```
+
 ## Deferrals
 
 | Required semantic | Action |
@@ -41,7 +64,7 @@ bins used, optionally keeping conflicting item pairs in separate bins.
 | several size dimensions | code `bin_packing_multidimensional`; nearest supported subset has one size |
 | item-specific bins | code `bin_packing_item_bin_eligibility`; nearest supported subset lets every item use every bin |
 | a limited number of bins of a type | code `bin_packing_limited_bin_supply`; nearest supported subset has unlimited bins of every declared type |
-| repeated demand cut from stock lengths | code `bin_packing_cutting_stock`; nearest supported subset packs each declared item once |
+| repeated demand cut from stock lengths | code `bin_packing_cutting_stock`; nearest supported subset packs each declared item once, so list every piece as an item of its own |
 | split items | code `bin_packing_splittable_items`; nearest supported subset has indivisible items |
 | several objectives | code `bin_packing_multiobjective`; nearest supported subset minimizes total cost |
 

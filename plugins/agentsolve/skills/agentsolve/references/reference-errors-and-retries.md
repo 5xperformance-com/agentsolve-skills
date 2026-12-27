@@ -16,9 +16,9 @@ and redacted `details`. A typed deferral sits in
 | `INVALID_PAYLOAD` | Correct canonical input; do not retry unchanged. |
 | `INPUT_UPLOAD_UNAVAILABLE` | Upload handles are disabled on this deployment; send the input inline. |
 | `INTERNAL_ERROR` | Retry only when `retryable=true`; preserve idempotency key. |
-| `QUOTE_EXPIRED` | Create a fresh quote. |
+| `QUOTE_EXPIRED` | Create a fresh quote with a new `idempotency_key`; the old key returns the expired quote. |
 | `PAYMENT_REQUIRED` | A job request carries no payment for a quote that needs one; read `details.extra.payment_requirement` for the available funding options and resubmit the job with one of them. |
-| `PAYMENT_AUTH_FAILED` | Correct the funding path or ask the caller to reauthorize; when `details.extra.retry_after_seconds` is present (velocity windows span hours), wait that long rather than retrying on minutes-scale backoff. `settlement_outcome: settled` with `remedy: x402_credit_fallback` means the x402 payment settled: follow the [post-settlement recovery](reference-payment-x402.md#if-job-creation-is-refused-after-settlement), which distinguishes spendable credit from a consumer's pending USDC refund. Never replay the signed payment. |
+| `PAYMENT_AUTH_FAILED` | First read `details.rejection_reason`. `x402_payment_in_flight`: the first copy of this request is still being paid, so wait a few seconds and send it again unchanged; a new quote and signature would be a second purchase. `settlement_outcome: unknown`: do not sign again or take a new quote; we check it by hand. Otherwise correct the funding path or ask the caller to reauthorize; when `details.extra.retry_after_seconds` is present (velocity windows span hours), wait that long rather than retrying on minutes-scale backoff. `settlement_outcome: settled` with `remedy: x402_credit_fallback` means the x402 payment settled: follow the [post-settlement recovery](reference-payment-x402.md#if-job-creation-is-refused-after-settlement), which distinguishes spendable credit from a consumer's pending USDC refund. Never replay the signed payment. |
 | `JOB_NOT_FOUND` | Check account scope and the resource id. |
 | `IDEMPOTENCY_CONFLICT` | Do not reuse the key for different material inputs. |
 | `QUOTE_HINTS_MISMATCH` | Pass the quote's `effective_solver_hints` verbatim on the job, or create a new quote. |
@@ -88,12 +88,13 @@ job runs, comes back as account credit or USDC
   slots cannot start this work within the 15-minute first-dispatch bound.
   The refusal always carries `Retry-After` (also
   `details.extra.retry_after_seconds`), the projected time for the queue to
-  make room, and it is given before any payment moves on every rail. Read
+  make room. It is an estimate: another caller may take the place first, so
+  wait at least 5 seconds between tries. Usually no payment has moved. Read
   `details.extra.authorization_consumed`. When it is absent or `false`
-  (Stripe, account credit, trial credit; `retryable: true`) wait
-  `Retry-After`, then retry the identical request with the same idempotency
-  key; `tools/submit.py` does this automatically (bounded attempts with
-  jitter). When it is `true` (`retryable: false`: an x402 payment that
+  (`retryable: true`), wait, then retry the identical request with the same
+  idempotency key; a wallet signature that ran out meanwhile is replaced by a
+  new one, same quote and key. `tools/submit.py` retries by itself (bounded
+  attempts with jitter). When it is `true` (`retryable: false`: an x402 payment that
   settled in the moment between the pre-payment check and the final one),
   follow the [post-settlement recovery](reference-payment-x402.md#if-job-creation-is-refused-after-settlement):
   wait `Retry-After` before retrying from spendable remedy credit; a

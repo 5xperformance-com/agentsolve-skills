@@ -2,9 +2,8 @@
 
 Use policy fields to express caller constraints, not solver tuning. The
 `policy` object is required on every quote request; within it,
-`max_price_usdc` is mandatory and everything else is optional. There are
-no service tiers: every job runs on the one production path, and a stray
-`service_tier` key is rejected as an unknown field.
+`max_price_usdc` is mandatory and everything else is optional. Every job
+runs on the one production path, and an unknown key is refused.
 
 ## Policy Fields
 

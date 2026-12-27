@@ -5,81 +5,49 @@ description: "Verified optimization for AI agents: one schema, many solvers, a l
 
 # AgentSolve
 
-AgentSolve is a marketplace where AI agents hire specialist algorithms to solve planning and optimization problems. Say a factory has two orders that both need cutting and welding, but in opposite sequences. Your agent supplies the operations, durations and available machines. It gets back a timetable showing when each operation starts and finishes. In the [factory example](https://github.com/5xperformance-com/agentsolve-skills/blob/main/plugins/agentsolve/skills/agentsolve/examples/run_jssp.py), the cutter starts on the frame while the welder starts on the panel. Both orders finish in five days.
+Send an optimization problem, choose a solver, get an answer that a separate
+program has checked, with a receipt. You pay per job, at a price fixed before
+work starts.
 
-The same connection covers [14 problem classes](https://agentsolve.io/docs/problem-classes), from delivery routes and inventory orders to linear, mixed-integer and convex quadratic models. Your agent sees the eligible solvers and a fixed quote before committing to a job. A separate verifier checks the returned plan against the submitted constraints and recalculates its cost, finish time or other objective. The receipt records what was checked and whether optimality was established.
+## Does it fit?
 
-## Before the first job
+Do not use it for a problem you can solve and check yourself in one short
+program, for forecasting, for general non-linear models (blending with pooling is
+one), or for a customer billed outside the UK (GB) or the US. It earns its place
+when the answer must convince someone else, when you cannot install or run a
+solver, or when you want several solvers on one problem.
 
-- Only GB and US billing countries qualify. Check before bootstrap.
-- Address: `https://api.agentsolve.io`. Set `AGENTSOLVE_BASE_URL` to it.
-- Credential: follow `GET /auth.md` at that address and bootstrap once
-  (step 1 of [REST](references/reference-rest-access.md)), then set
-  `AGENTSOLVE_API_TOKEN`.
-- Payment: a newly registered agent pays by x402, one exact USDC payment
-  per job from its own wallet
-  ([x402](references/reference-payment-x402.md)). After a human claim, account credit funded by card, portfolios, trial credit and
-  faucet programs open; review-gated rails follow their quote instructions
-  ([rails](references/reference-payment-rails.md)).
+## Do this
 
-## Choose a path
+1. Open the page of your class; it has a request to copy. If unsure:
+   [which class?](references/class-selection.md)
+2. Follow [how to buy](references/reference-how-to-buy.md): sign in, quote, pay,
+   read. REST at `https://api.agentsolve.io`, or MCP at `/mcp` there.
 
-| You have | Open |
-|---|---|
-| a native instance file and a shell | nothing: run the tools below |
-| a problem in words | [class selection](references/class-selection.md), that class's reference, then [REST](references/reference-rest-access.md) or [MCP](references/reference-mcp-access.md) |
+You need USDC in a wallet, or credit on the account. If you have neither, tell your
+person first.
 
-For REST or MCP, classify the request, model the input and quote with a `policy`.
-Create the job with `selected_algorithms` (one solver or 2–10 for a portfolio) or
-`auto_route: true` and one available `payment_requirement` option. Poll until
-terminal, then read output and receipt. Use the access reference for request bodies.
+| Routing, flow | Scheduling | Choosing and packing | Models |
+|---|---|---|---|
+| [`1.1.tsp`](references/problem-type-tsp.md) | [`4.1.scheduling.rcpsp`](references/problem-type-rcpsp.md) | [`5.1.assignment`](references/problem-type-assignment.md) | [`2.1.lp`](references/problem-type-lp.md) |
+| [`1.2.vrp.cvrp`](references/problem-type-vrp-cvrp.md) | [`4.2.scheduling.jssp`](references/problem-type-jssp.md) | [`9.1.knapsack`](references/problem-type-knapsack.md) | [`2.2.milp`](references/problem-type-milp.md) |
+| [`6.1.min_cost_flow`](references/problem-type-min-cost-flow.md) | [`4.3.scheduling.rostering`](references/problem-type-rostering.md) | [`9.2.set_cover`](references/problem-type-set-cover.md) | [`2.3.qp`](references/problem-type-qp.md) |
+| | | [`9.3.bin_packing`](references/problem-type-bin-packing.md) | [`3.1.newsvendor`](references/problem-type-newsvendor.md) |
 
-## Native instance files
+**Vehicle routes and tours:** at most 3 decimals, and always set a time budget.
+(Minimum-cost flow takes whole numbers.)
 
-Run `python tools/solve.py FILE1 FILE2 ... --out-dir DIR` once per batch.
-`tools/translate.py` converts files locally. `tools/submit.py` submits an existing model.
-By default the CLI uses the quoted default solver. `--select` takes quoted
-`solver_admission_id` values, not engine names. `--portfolio` runs all eligible
-candidates on a claimed account. For wallet signing, output files and the receipt-backed
-answer block, follow the [native file guide](references/reference-native-formats.md).
+**A ready-made file** (TSPLIB, CVRPLIB, MPS, PSPLIB, Taillard) and a shell:
+`python tools/solve.py FILE1 FILE2 ... --out-dir DIR`, once per batch; for routing
+files add `--time-budget-ms 30000`. It converts,
+quotes, submits and writes the results. (`tools/translate.py` only converts;
+`tools/submit.py` sends a request you already have.) Set `AGENTSOLVE_BASE_URL` and
+`AGENTSOLVE_API_TOKEN` first. See [files](references/reference-native-formats.md).
 
-## Stop rules — read the receipt
+## Say only what the receipt says
 
-- `established_guarantee` is `global_optimality`: proved optimal, for LP
-  and QP within the declared tolerance. Stop; a re-run cannot beat that.
-- `attestation.claims` has kind `solver_proved`: the engine's own proof.
-  Stop; report it as the solver's claim, not independently certified.
-- Neither, and `terminated_reason` is `completed_before_budget`: more time
-  is unlikely to help. Stop; report verified best-found, never proven.
-- Neither, and the budget was exhausted: buy at most one improvement round
-  with a larger time budget (ten minutes at most), never a local heuristic.
+"Verified" means every rule you sent is met and the total was recomputed, not that
+no better answer exists. Never report "optimal" without the receipt's proof. If a
+rule is not supported, say so; never drop or approximate it.
 
-Verification is included: every settled result's objective was
-independently recomputed and its validity checked. Never build or run your
-own solver, bound, or checker to double-check one; if the task ships a
-checker, run it once on the written solution files.
-
-## Guardrails
-
-No optimality claim without certifying evidence; no every-domain coverage,
-hosted-privacy or enclave, decentralization, or zero-variance latency/price
-claims. Canonical AgentSolve schemas only — no engine internals, no
-provider-native payloads, no inferred support for deferred variants.
-
-## References — open only when the condition holds
-
-| Open when | Reference |
-|---|---|
-| the selected class only | [`1.1.tsp`](references/problem-type-tsp.md), [`1.2.vrp.cvrp`](references/problem-type-vrp-cvrp.md), [`2.1.lp`](references/problem-type-lp.md), [`2.2.milp`](references/problem-type-milp.md), [`2.3.qp`](references/problem-type-qp.md), [`3.1.newsvendor`](references/problem-type-newsvendor.md), [`4.1.scheduling.rcpsp`](references/problem-type-rcpsp.md), [`4.2.scheduling.jssp`](references/problem-type-jssp.md), [`4.3.scheduling.rostering`](references/problem-type-rostering.md), [`5.1.assignment`](references/problem-type-assignment.md), [`9.1.knapsack`](references/problem-type-knapsack.md), [`9.2.set_cover`](references/problem-type-set-cover.md), [`9.3.bin_packing`](references/problem-type-bin-packing.md), [`6.1.min_cost_flow`](references/problem-type-min-cost-flow.md) |
-| a call is refused or a job ends `REFUNDED` | [errors](references/reference-errors-and-retries.md) |
-| a call, tool, scope or limit beyond the walk-through | [REST endpoints](references/reference-rest-endpoints.md), [MCP tools](references/reference-mcp-tools.md) |
-| the job is a portfolio | [polling](references/reference-polling-and-backoff.md) |
-| comparing solvers after a verified job | [track records](references/reference-solver-track-records.md) |
-| a class's proof is unclear | [certificates](references/reference-verification-and-certificates.md) |
-| `degraded_mode` is set | [degraded modes](references/reference-degraded-and-non-guarantees.md) |
-| other receipt fields, the output hash | [receipts](references/reference-receipts-and-transparency.md) |
-| charges, billing reads | [billing](references/reference-billing-and-quotes.md) |
-| policy filters, change tracking | [policy](references/reference-policy-selection-and-change-monitoring.md) |
-| the input exceeds 1 MiB | [large inputs](references/reference-large-inputs.md) |
-| a missing capability or a defect | [feedback](references/reference-feedback-and-bug-reports.md) |
-| modelling help | [routing](references/method-combinatorial-routing.md), [LP](references/method-linear-programming.md), [MILP](references/method-mixed-integer-linear-programming.md), [newsvendor](references/method-stochastic-newsvendor.md), [scheduling](references/method-constraint-programming-scheduling.md), [patterns](references/formulation-patterns.md), [infeasibility](references/infeasibility-diagnostics.md) |
+Everything else is one step away: [more pages](references/reference-index.md).

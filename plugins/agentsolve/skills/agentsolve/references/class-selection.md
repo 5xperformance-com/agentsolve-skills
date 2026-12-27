@@ -1,11 +1,9 @@
 # Class Selection
 
-Choose the most specific class whose whole boundary fits the real decision,
-then open only that class's reference (`problem-type-*.md`, linked from the
-first page). It holds that class's fields, customer phrasings and refused
-variants. Use LP or MILP only for a naturally linear model, not to get around
-another class's boundary. If a needed semantic is refused, say so before
-creating a quote; never drop or approximate it.
+Choose the most specific class whose whole boundary fits the real decision, then
+open only its page, linked below. Use LP or MILP only for a naturally
+linear model, not to get around another class's boundary. If a rule you need is
+refused, say so before you quote; never drop or approximate it.
 
 | Class | Select when | Not when |
 |---|---|---|
@@ -23,6 +21,14 @@ creating a quote; never drop or approximate it.
 | `9.2.set_cover` | a minimum-total-cost subset of sets must cover every element at least its demand times, or leave it short at a declared per-unit penalty | capacities, interactions, uncertainty, or several objectives matter |
 | `9.3.bin_packing` | indivisible one-dimensional items use the lowest-cost bins drawn from priced bin types, optionally with conflict separation | dimensions, eligibility, splitting, or several objectives matter |
 | `6.1.min_cost_flow` | one commodity moves through a directed network from supplies to demands at least cost, with integer quantities, arc capacities and optional minimum shipments | several commodities share arcs, costs are not linear per unit, a route has a fixed charge, node capacities are not modelled by splitting, or supply and demand do not balance |
+
+Pages: [tsp](problem-type-tsp.md), [vrp-cvrp](problem-type-vrp-cvrp.md),
+[lp](problem-type-lp.md), [milp](problem-type-milp.md), [qp](problem-type-qp.md),
+[newsvendor](problem-type-newsvendor.md), [rcpsp](problem-type-rcpsp.md),
+[jssp](problem-type-jssp.md), [rostering](problem-type-rostering.md),
+[assignment](problem-type-assignment.md), [knapsack](problem-type-knapsack.md),
+[set-cover](problem-type-set-cover.md), [bin-packing](problem-type-bin-packing.md),
+[min-cost-flow](problem-type-min-cost-flow.md).
 
 ## Refused For Every Class
 

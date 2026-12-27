@@ -1,13 +1,13 @@
 # Problem Type: Weighted Set Cover
 
-Canonical schema versions:
-
-- Input: `9.2.set_cover.input.v3`
-- Output: `9.2.set_cover.output.v1`
+Input `9.2.set_cover.input.v3`, output `9.2.set_cover.output.v1`.
 
 Use `9.2.set_cover` to choose a minimum-total-cost subset of submitted sets so
 that every submitted element is covered at least its required number of times,
 or is left short at a declared per-unit penalty.
+
+To buy, follow [how to buy](reference-how-to-buy.md); it says what each field
+around `input` does.
 
 ## Customer Phrasing
 
@@ -34,6 +34,26 @@ or is left short at a declared per-unit penalty.
 - Total set-element incidence is capped at 250,000. Size tiers follow the
   set count: `S` <= 20, `M` 21–1,000, `L` 1,001–10,000.
 - `candidate_set_ids` is accepted only with `verify_only`.
+
+## Example Request
+
+```json
+{
+  "idempotency_key": "quote-set-cover-001",
+  "problem_type": "9.2.set_cover",
+  "problem_schema_version": "9.2.set_cover.input.v3",
+  "input": {
+    "elements": [{"id": "accounting"}, {"id": "security"}, {"id": "audit", "uncovered_penalty": 2}],
+    "sets": [
+      {"id": "accounting-only", "cost": 1, "covers": ["accounting"]},
+      {"id": "security-only", "cost": 1, "covers": ["security"]},
+      {"id": "audit-only", "cost": 5, "covers": ["audit"]}
+    ]
+  },
+  "policy": {"max_price_usdc": "0.50"},
+  "requested_ttl_seconds": 900
+}
+```
 
 ## Deferrals
 

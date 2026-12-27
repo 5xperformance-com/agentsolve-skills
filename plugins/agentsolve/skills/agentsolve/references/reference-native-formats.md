@@ -90,14 +90,17 @@ CVRP `.sol`) in ONE foreground call ending in a receipt-backed answer block. Sub
 every document in that one invocation: it absorbs rate-limit backoff, and
 parallel processes trip queue limits. The block states best objective,
 engine, certificate, validity, price and receipt id: never re-read
-artifacts, receipts or logs for them. Solution values
+artifacts, receipts or logs for them. For a routing file add `--time-budget-ms 30000`:
+without it some solvers stop at their first rough answer. Solution values
 and the receipt are in `FILE.result.json` under `job.output` and
 `job.routing_receipt`.
 
 - x402: the tools sign nothing. They write the quote's payment template to
   `STEM.x402.json` beside the results and exit with status 3. Have your
-  wallet sign it in place, then re-run the same command with
-  `--x402-payment STEM.x402.json`.
+  wallet sign `payment_object.payment_payload` in it, then re-run the same
+  command with `--x402-payment STEM.x402.json`. The file also holds the quote's
+  expiry and the request key. Sign and re-run without a pause: the signature
+  lasts `maxTimeoutSeconds` at most, and the quote must still be open.
 - Routing: default is the quote's default engine. `--portfolio` runs every
   eligible candidate and needs a claimed account; `--select` takes quoted
   `solver_admission_id` values, not engine names; `--auto-route` is the

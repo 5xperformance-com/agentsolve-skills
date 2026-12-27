@@ -1,13 +1,15 @@
 # Problem Type: Unit-Demand Assignment
 
-Canonical schema versions:
-
-- Input: `5.1.assignment.input.v1`
-- Output: `5.1.assignment.output.v1`
+Input `5.1.assignment.input.v1`, output `5.1.assignment.output.v1`.
 
 Use `5.1.assignment` for sparse capacitated bipartite assignment where every
 task consumes one unit of agent capacity and every allowed pair carries an
 exact integer cost or value.
+
+To buy, follow [how to buy](reference-how-to-buy.md); it says what each field
+around `input` does.
+
+Worked example: [who does which job, from a table](example-people-to-jobs.md).
 
 ## Customer Phrasing
 
@@ -33,6 +35,30 @@ exact integer cost or value.
 
 If decimal business values are required, choose and record an integer scale
 before submission. Receipts report the submitted integer unit.
+
+## Example Request
+
+```json
+{
+  "idempotency_key": "quote-assignment-001",
+  "problem_type": "5.1.assignment",
+  "problem_schema_version": "5.1.assignment.input.v1",
+  "input": {
+    "agents": [{"id": "alice", "capacity": 2}, {"id": "bob"}],
+    "tasks": [{"id": "audit"}, {"id": "onboarding"}, {"id": "backlog", "required": false}],
+    "pairs": [
+      {"agent_id": "alice", "task_id": "audit", "weight": 3200},
+      {"agent_id": "alice", "task_id": "onboarding", "weight": 4100},
+      {"agent_id": "alice", "task_id": "backlog", "weight": 900},
+      {"agent_id": "bob", "task_id": "onboarding", "weight": 2750},
+      {"agent_id": "bob", "task_id": "backlog", "weight": 1500}
+    ],
+    "sense": "min"
+  },
+  "policy": {"max_price_usdc": "0.50"},
+  "requested_ttl_seconds": 900
+}
+```
 
 ## Deferrals
 

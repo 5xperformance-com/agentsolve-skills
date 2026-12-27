@@ -1,14 +1,14 @@
 # Problem Type: LP
 
-Contents: Customer Phrasing · Formulation Recipe · Out-Of-Scope Boundaries · Result Interpretation · Minimal REST Sketch
+Contents: Customer Phrasing · Formulation Recipe · Example Request · Out-Of-Scope Boundaries · Result Interpretation
 
-Canonical schema versions:
-
-- Input: `2.1.lp.input.v2`
-- Output: `2.1.lp.output.v2`
+Input `2.1.lp.input.v2`, output `2.1.lp.output.v2`.
 
 Use `2.1.lp` for continuous decision variables with a linear objective and
-linear constraints. This reference describes the canonical payload only.
+linear constraints.
+
+To buy, follow [how to buy](reference-how-to-buy.md); it says what each field
+around `input` does.
 
 ## Customer Phrasing
 
@@ -23,7 +23,7 @@ linear constraints. This reference describes the canonical payload only.
 - Accuracy: `metadata.feasibility_tolerance` declares how exactly constraints
   must hold for the answer to be called valid. It defaults to `1e-8` and is
   accepted in the band `[1e-9, 1e-3]`. It is not a hint: the verifier judges
-  against it, and it changes the canonical problem hash. Ask for a looser
+  against it, and it changes the problem hash. Ask for a looser
   tolerance only when a looser answer is genuinely acceptable, because it
   widens which engines are eligible.
 - Constraints: linear equalities or inequalities with explicit coefficients.
@@ -36,6 +36,34 @@ linear constraints. This reference describes the canonical payload only.
   numeric magnitude spans, and tolerance exponent before relying on measured
   performance evidence.
 
+## Example Request
+
+```json
+{
+  "idempotency_key": "quote-lp-001",
+  "problem_type": "2.1.lp",
+  "problem_schema_version": "2.1.lp.input.v2",
+  "input": {
+    "id": "lp-small-001",
+    "variables": {"x": {"type": "continuous", "lb": 0}, "y": {"type": "continuous", "lb": 0}},
+    "constraints": [
+      {
+        "id": "demand",
+        "function": {"type": "linear", "coefficients": {"x": 1, "y": 1}, "constant": -10},
+        "set": {"type": "nonneg"}
+      }
+    ],
+    "objective": {
+      "id": "min_cost",
+      "sense": "minimize",
+      "function": {"type": "linear", "coefficients": {"x": 3, "y": 4}, "constant": 0}
+    }
+  },
+  "policy": {"max_price_usdc": "0.50"},
+  "requested_ttl_seconds": 900
+}
+```
+
 ## Out-Of-Scope Boundaries
 
 `2.1.lp` accepts one scalar linear objective over continuous variables.
@@ -45,9 +73,11 @@ deferral `quadratic_or_conic_optimization` with `nearest_supported_subset`
 deferral: the API rejects such payloads with `INVALID_PAYLOAD`. Screen for
 these needs before quoting:
 
+- products of two unknowns, such as blending through a shared tank (pooling); some of
+  these return the deferral above, but `2.3.qp` does not take them either
 - conic terms
 - native multi-objective frontiers
-- solver-native payloads; submit the canonical schema instead
+- solver-native payloads; send the format on this page instead
 
 A convex quadratic objective over continuous variables with linear constraints
 is its own class: select `2.3.qp` ([problem-type-qp.md](problem-type-qp.md))
@@ -76,47 +106,6 @@ reports `established_guarantee=infeasibility` only when that check succeeds.
 Network-flow, transportation, assignment, and transshipment structures may
 produce integer-looking solutions without a MILP when the linear structure is
 sufficient.
-
-## Minimal REST Sketch
-
-```json
-{
-  "idempotency_key": "quote-lp-001",
-  "problem_type": "2.1.lp",
-  "problem_schema_version": "2.1.lp.input.v2",
-  "input": {
-    "id": "lp-small-001",
-    "variables": {
-      "x": {"type": "continuous", "lb": 0},
-      "y": {"type": "continuous", "lb": 0}
-    },
-    "constraints": [
-      {
-        "id": "demand",
-        "function": {
-          "type": "linear",
-          "coefficients": {"x": 1, "y": 1},
-          "constant": -10
-        },
-        "set": {"type": "nonneg"}
-      }
-    ],
-    "objective": {
-      "id": "min_cost",
-      "sense": "minimize",
-      "function": {
-        "type": "linear",
-        "coefficients": {"x": 3, "y": 4},
-        "constant": 0
-      }
-    }
-  },
-  "policy": {"max_price_usdc": "0.50"}
-}
-```
-
-Over MCP, pass the same object as the `arguments` of
-`agentsolve.quotes.create`.
 
 See [method-linear-programming.md](method-linear-programming.md),
 [formulation-patterns.md](formulation-patterns.md),

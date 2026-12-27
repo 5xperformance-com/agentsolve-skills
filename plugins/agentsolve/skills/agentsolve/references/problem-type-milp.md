@@ -1,14 +1,12 @@
 # Problem Type: MILP
 
-Contents: Customer Phrasing · Formulation Recipe · Out-Of-Scope Boundaries · Result Interpretation · Minimal REST Sketch
-
-Canonical schema versions:
-
-- Input: `2.2.milp.input.v2`
-- Output: `2.2.milp.output.v1`
+Input `2.2.milp.input.v2`, output `2.2.milp.output.v1`.
 
 Use `2.2.milp` when the model is linear and at least one variable is integer or
-binary. Keep all modelling in canonical fields.
+binary.
+
+To buy, follow [how to buy](reference-how-to-buy.md); it says what each field
+around `input` does.
 
 ## Customer Phrasing
 
@@ -34,6 +32,35 @@ binary. Keep all modelling in canonical fields.
   nonzeros, density, integrality density, numeric magnitude spans, and
   tolerance exponent to interpret measured evidence.
 
+## Example Request
+
+```json
+{
+  "idempotency_key": "quote-milp-001",
+  "problem_type": "2.2.milp",
+  "problem_schema_version": "2.2.milp.input.v2",
+  "input": {
+    "id": "milp-small-001",
+    "job_intent": "optimize",
+    "variables": {"open_a": {"type": "binary"}, "ship_a": {"type": "integer", "lb": 0}},
+    "constraints": [
+      {
+        "id": "capacity_a",
+        "function": {"type": "linear", "coefficients": {"ship_a": 1, "open_a": -50}, "constant": 0},
+        "set": {"type": "nonpos"}
+      }
+    ],
+    "objective": {
+      "id": "max_margin",
+      "sense": "maximize",
+      "function": {"type": "linear", "coefficients": {"open_a": -100, "ship_a": 8}, "constant": 0}
+    }
+  },
+  "policy": {"max_price_usdc": "0.50"},
+  "requested_ttl_seconds": 900
+}
+```
+
 ## Out-Of-Scope Boundaries
 
 `2.2.milp` accepts one scalar linear objective over continuous and integer
@@ -41,9 +68,9 @@ variables. The requests below are out of scope and carry no typed deferral:
 the API rejects such payloads with `INVALID_PAYLOAD`. Screen for these needs
 before quoting:
 
-- quadratic or conic terms
+- quadratic or conic terms; products of two unknowns, as in blending through a shared tank
 - native multi-objective frontiers
-- solver-native payloads; submit the canonical schema instead
+- solver-native payloads; send the format on this page instead
 
 Weighted-sum single-objective LP/MILP reformulation is allowed when the
 caller accepts fixed weights; goal-programming single-objective LP/MILP
@@ -66,48 +93,6 @@ diagnostic and cannot create the claim.
 A time-limited valid incumbent may settle as feasible without a proof.
 That result can carry `established_guarantee=validity` even when exact
 optimality is not tractable.
-
-## Minimal REST Sketch
-
-```json
-{
-  "idempotency_key": "quote-milp-001",
-  "problem_type": "2.2.milp",
-  "problem_schema_version": "2.2.milp.input.v2",
-  "input": {
-    "id": "milp-small-001",
-    "job_intent": "optimize",
-    "variables": {
-      "open_a": {"type": "binary"},
-      "ship_a": {"type": "integer", "lb": 0}
-    },
-    "constraints": [
-      {
-        "id": "capacity_a",
-        "function": {
-          "type": "linear",
-          "coefficients": {"ship_a": 1, "open_a": -50},
-          "constant": 0
-        },
-        "set": {"type": "nonpos"}
-      }
-    ],
-    "objective": {
-      "id": "max_margin",
-      "sense": "maximize",
-      "function": {
-        "type": "linear",
-        "coefficients": {"open_a": -100, "ship_a": 8},
-        "constant": 0
-      }
-    }
-  },
-  "policy": {"max_price_usdc": "0.50"}
-}
-```
-
-Over MCP, pass the same object as the `arguments` of
-`agentsolve.quotes.create`.
 
 See [method-mixed-integer-linear-programming.md](method-mixed-integer-linear-programming.md)
 plus [formulation-patterns.md](formulation-patterns.md),

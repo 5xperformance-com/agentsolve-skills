@@ -1,84 +1,22 @@
 # MCP Access
 
-Contents: First Job Step By Step · Lifecycle Setup · Polling-First Behavior · Error Envelope
+Beyond [how to buy](reference-how-to-buy.md): connecting a client, approval, and
+what the server does not do. Each tool takes the REST request body as its
+`arguments` and returns the REST response: `agentsolve.quotes.create`,
+`agentsolve.jobs.create`, `agentsolve.jobs.get`.
 
-MCP is a thin access layer over the same canonical quote -> job -> poll
-contract as REST. Each tool takes the REST request body as its `arguments`
-and returns the REST response. Tools return quickly and do not wait for
-compute completion. The class reference supplies the `input`; nothing else
-needs opening on the way to a first result.
+## Connecting And Approval
 
-## First Job Step By Step
+Add `https://api.agentsolve.io/mcp` to the client. A client that signs in through
+the browser needs one approval per app. Its first tool call is refused 403 with an
+approval link: give the person that link, ask them to approve within 15 minutes,
+then repeat the call. Never open or approve it yourself. A consumer account cannot
+create jobs through a client approved this way. To disconnect a client, the person
+opens `/connect/apps` on the API origin and signs in.
 
-1. **Identity.** A connected, signed-in client skips this. Otherwise identity
-   is the same HTTP operations REST uses: read
-   `/.well-known/oauth-protected-resource/mcp` and `/auth.md`, then call
-   `POST /v1/identity/bootstrap` with the managed-provider bearer
-   ([reference-rest-access.md](reference-rest-access.md), step 1). MCP
-   deliberately has no duplicate registration or bootstrap tool. Unclaimed
-   payment by x402, the jurisdiction policy (US and UK only), and the
-   current-policy-version check at registration are the same as over REST.
-
-   A client signed in through the browser needs one approval per app. Its
-   first tool call is refused 403 with an approval link: give the person that
-   link, ask them to approve within 15 minutes, then repeat the call. Never
-   open or approve it yourself. A consumer account cannot create jobs through
-   a client approved this way. To disconnect a client, the person opens
-   `/connect/apps` on the API origin and signs in.
-
-2. **Quote.** `agentsolve.quotes.create`, with the class reference's request
-   as `arguments`: `idempotency_key`, `problem_type`,
-   `problem_schema_version`, `input` and a `policy` (`max_price_usdc` at the
-   least). Optional: `constraints` (`time_budget_ms`, at most 600000, and
-   `solver_hints`) and `requested_ttl_seconds`. Nothing is charged. Keep
-   `quote_token`, `candidates[]` (each with
-   its `solver_admission_id`, engine name `solver_slot` and `price_locked_usdc`),
-   `default_candidate_solver_admission_id`, `effective_solver_hints` and
-   `payment_requirement.options[]`.
-
-3. **Job.** `agentsolve.jobs.create`:
-
-   ```json
-   {"idempotency_key": "...", "quote_token": "...",
-    "selected_algorithms": ["<solver_admission_id>"],
-    "payment": {"rail": "account_credit",
-                "payment_authority_id": "<pauth_... from the quote>"}}
-   ```
-
-   Routing has no default: send `selected_algorithms` (one id, or 2 to 10
-   for a portfolio) or `auto_route: true`, never both. `payment` satisfies
-   exactly one available option of the quote's `payment_requirement`. A
-   claimed account with credit sends the authority id that the quote's
-   `account_credit` option names in `instructions.payment_object`; when
-   that option is unavailable, follow its `funding_guidance`
-   ([reference-payment-rails.md](reference-payment-rails.md)). A newly
-   registered agent pays by x402
-   ([reference-payment-x402.md](reference-payment-x402.md)). If the quote's
-   `effective_solver_hints` is not null (you sent `constraints`), send it
-   verbatim as `solver_hints`.
-
-   For a consumer the job also carries `consumer_start_acknowledgement`,
-   set to the current terms version. Send it only after the consumer has
-   expressly asked for the job to start at once and accepted that the right
-   to cancel ends when the job is fully performed; permission to pay is not
-   that consent. Without it the job is refused before payment as
-   `INVALID_PAYLOAD` with `express_consumer_request_required`, and
-   `details.extra.terms_version` names the version.
-
-4. **Poll.** `agentsolve.jobs.get` with `{"job_id": "..."}`, waiting
-   `recommended_poll_after_ms` between calls, until `terminal` is `true`.
-
-5. **Read the result.** The terminal `agentsolve.jobs.get` result of a
-   `SETTLED` job carries the answer inline in `output` and the receipt in
-   `routing_receipt`; no other tool is needed. On the receipt read
-   `established_guarantee` (`global_optimality`, `validity`,
-   `infeasibility` or `unverified`), `attestation.claims` (a list of
-   `{kind, source, payload}`; kind `solver_proved` is the engine's own
-   proof, not the verifier's), `terminated_reason`
-   (`completed_before_budget` or `budget_exhausted`), `price_locked_usdc`
-   and `receipt_id`. A `REFUNDED` job explains itself in
-   `terminal_diagnostic`
-   ([reference-errors-and-retries.md](reference-errors-and-retries.md)).
+A client without a browser registers over HTTP as `GET /auth.md` says, ending with
+`POST /v1/identity/bootstrap`, then sends the bearer. MCP has no registration or
+bootstrap tool.
 
 ## Lifecycle Setup
 

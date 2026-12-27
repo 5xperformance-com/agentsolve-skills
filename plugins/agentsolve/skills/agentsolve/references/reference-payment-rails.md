@@ -18,7 +18,8 @@ option's `available`, `currency` and `instructions`, and satisfy exactly
 one. Do not invent other rails. Billing read models are in
 [reference-billing-and-quotes.md](reference-billing-and-quotes.md).
 
-A person claims the agent by emailing `hello@agentsolve.io`; the claimed
+Card payments and bought credit need an account a person has claimed. Claiming is not
+open to new customers yet. The claimed
 credential carries `billing:write`. AgentSolve serves the US and the UK. Card
 funding and account-credit top-ups are available to billing countries `US`
 and `GB` only; credit already held stays spendable.

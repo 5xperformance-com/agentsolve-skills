@@ -1,12 +1,12 @@
 # Problem Type: Bounded Knapsack
 
-Canonical schema versions:
-
-- Input: `9.1.knapsack.input.v2`
-- Output: `9.1.knapsack.output.v1`
+Input `9.1.knapsack.input.v2`, output `9.1.knapsack.output.v1`.
 
 Use `9.1.knapsack` to choose indivisible items maximizing exact integer value
 under one exact integer capacity, taking each item up to its quantity bound.
+
+To buy, follow [how to buy](reference-how-to-buy.md); it says what each field
+around `input` does.
 
 ## Customer Phrasing
 
@@ -28,6 +28,26 @@ under one exact integer capacity, taking each item up to its quantity bound.
 - The empty set is always feasible, so the class has no infeasible result.
 - A chosen item appears once per copy in `selected_item_ids`, so the selection
   is a sorted multiset; a pure single-copy instance produces a plain set.
+
+## Example Request
+
+```json
+{
+  "idempotency_key": "quote-knapsack-001",
+  "problem_type": "9.1.knapsack",
+  "problem_schema_version": "9.1.knapsack.input.v2",
+  "input": {
+    "capacity": 2,
+    "items": [
+      {"id": "a", "weight": 1, "value": 1},
+      {"id": "b", "weight": 1, "value": 1},
+      {"id": "c", "weight": 2, "value": 2}
+    ]
+  },
+  "policy": {"max_price_usdc": "0.50"},
+  "requested_ttl_seconds": 900
+}
+```
 
 ## Deferrals
 

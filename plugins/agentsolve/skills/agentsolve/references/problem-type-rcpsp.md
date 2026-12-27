@@ -1,17 +1,15 @@
 # Problem Type: RCPSP
 
-Contents: Customer Phrasing · Formulation Recipe · Deferrals And Adjacency · Output And Self-Checks · Minimal REST Sketch
-
-Canonical schema versions:
-
-- Input: `4.1.scheduling.rcpsp.input.v3`
-- Output: `4.1.scheduling.rcpsp.output.v3`
+Input `4.1.scheduling.rcpsp.input.v3`, output `4.1.scheduling.rcpsp.output.v3`.
 
 Use `4.1.scheduling.rcpsp` for deterministic project scheduling with
 activities, durations, precedence constraints, renewable resources, calendars,
 non-renewable resource budgets, and activity windows. Send
 `job_intent=optimize`. Checking an existing schedule is not available yet: a
 quote with `job_intent=verify_only` is refused with `NO_ELIGIBLE_SOLVER`.
+
+To buy, follow [how to buy](reference-how-to-buy.md); it says what each field
+around `input` does.
 
 ## Customer Phrasing
 
@@ -45,9 +43,25 @@ Receipt tiers are not offered. Omit `constraints.receipt_tier`; an explicit
 non-null tier request is rejected. The compatibility field remains nullable in
 responses, and every settled job receives the full standard receipt.
 
-Solver availability is discovered through the menu and quote response. Additional
-RCPSP engines may appear, but the payload remains the canonical schema above
-and not a backend modelling dialect.
+## Example Request
+
+```json
+{
+  "idempotency_key": "quote-rcpsp-001",
+  "problem_type": "4.1.scheduling.rcpsp",
+  "problem_schema_version": "4.1.scheduling.rcpsp.input.v3",
+  "input": {
+    "profile": "RCPSP",
+    "job_intent": "optimize",
+    "activities": [{"id": "A", "duration_days": 2, "resources": {"crew": 1}}],
+    "precedences": [],
+    "resources": {"crew": {"capacity": 1}},
+    "objectives": {"primary": "minimize_makespan"}
+  },
+  "policy": {"max_price_usdc": "0.50"},
+  "requested_ttl_seconds": 900
+}
+```
 
 ## Deferrals And Adjacency
 
@@ -56,7 +70,7 @@ and not a backend modelling dialect.
 | random durations | code `stochastic_durations`, nearest_supported_subset deterministic RCPSP, roadmap_status `deferred` |
 | makespan plus smoothing as separate objectives | code `multi_objective_scheduling`, nearest_supported_subset minimum makespan only, roadmap_status `deferred` |
 
-`4.2.scheduling.jssp` has its own launch-scoped canonical contract. Do not
+`4.2.scheduling.jssp` is a class of its own. Do not
 substitute it for rolling rescheduling, arbitrary hierarchy management, or
 quadratic smoothing.
 
@@ -73,29 +87,9 @@ horizon, and a `horizon` key is refused. The verifier recomputes precedence
 satisfaction, renewable-resource capacity, calendar legality, non-renewable
 budget consumption, windows, mode legality, and makespan.
 
-## Minimal REST Sketch
+## Common Pitfalls
 
-```json
-{
-  "idempotency_key": "quote-rcpsp-001",
-  "problem_type": "4.1.scheduling.rcpsp",
-  "problem_schema_version": "4.1.scheduling.rcpsp.input.v3",
-  "input": {
-    "profile": "RCPSP",
-    "job_intent": "optimize",
-    "activities": [{"id": "A", "duration_days": 2, "resources": {"crew": 1}}],
-    "precedences": [],
-    "resources": {"crew": {"capacity": 1}},
-    "objectives": {"primary": "minimize_makespan"}
-  },
-  "policy": {"max_price_usdc": "0.50"}
-}
-```
-
-Over MCP, pass the same object as the `arguments` of
-`agentsolve.quotes.create`.
-
-Common pitfalls: omitted precedences, calendar gaps, budgets declared without
+Omitted precedences, calendar gaps, budgets declared without
 any mode consumption, requesting a withdrawn receipt tier, confusing resource
 leveling with a second objective, and using `time_budget_ms` as a modelling
 deadline.

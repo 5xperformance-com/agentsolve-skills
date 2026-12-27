@@ -1,13 +1,17 @@
 # Problem Type: Staff Rostering
 
-Canonical schema versions:
-
-- Input: `4.3.scheduling.rostering.input.v3`
-- Output: `4.3.scheduling.rostering.output.v2`
+Input `4.3.scheduling.rostering.input.v3`, output `4.3.scheduling.rostering.output.v2`.
 
 Use `4.3.scheduling.rostering` for one-site dated staff-slot assignment with
 hard skill coverage, availability, overlap, rest, hours, and consecutive-day
 rules, minimizing exact integer target and fairness penalties.
+
+To buy, follow [how to buy](reference-how-to-buy.md); it says what each field
+around `input` does.
+
+Worked example: [repair a published roster, from a table](example-roster-repair.md).
+
+Beyond a first job: [more on this class](details-rostering.md).
 
 ## Customer Phrasing
 
@@ -56,25 +60,37 @@ rules, minimizing exact integer target and fairness penalties.
   per slot; and 1,000,000 entries in each assignment list. Larger rosters are
   refused as schema errors.
 
-## Deferrals
+## Example Request
 
-| Required semantic | Action |
-|---|---|
-| one worker may fill several required roles in one slot | code `rostering_explicit_skill_assignment`; nearest supported subset has one matching role per staff-slot pair, including when substitution makes a member's effective skills cover two required skills in one slot |
-| employment contracts or wish lists | code `rostering_contract_model`; nearest supported subset uses explicit hard limits and targets |
-| recurring patterns | code `rostering_shift_patterns`; nearest supported subset uses dated slots |
-| bidding | code `rostering_preference_bidding`; nearest supported subset has no bids |
-| several sites | code `rostering_multi_site`; nearest supported subset has one site |
-| on-call states | code `rostering_on_call_states`; nearest supported subset is assigned or unassigned |
-| rolling repair across horizons | code `rostering_rolling_rescheduling`; nearest supported subset repairs one fixed horizon using `baseline_roster`, `pinned_assignments`, and `penalties.churn` |
-
-## Result Interpretation
-
-The verifier checks every hard rule and recomputes the exact integer penalty.
-That creates `valid_result`, not an independent optimality certificate.
-`solver_proved` requires an explicit admitted-solver optimal result.
-
-An infeasible result settles only when the verifier's bounded reference search
-confirms it. A size or search limit leaves the claim unconfirmed and invalid.
-
-`verify_only` requires `candidate_roster`; `optimize` forbids it.
+```json
+{
+  "idempotency_key": "quote-rostering-001",
+  "problem_type": "4.3.scheduling.rostering",
+  "problem_schema_version": "4.3.scheduling.rostering.input.v3",
+  "input": {
+    "site_timezone": "Europe/London",
+    "staff": [
+      {"id": "sam", "skills": ["senior_nurse"], "max_hours": 8},
+      {"id": "jules", "skills": ["junior_nurse"], "max_hours": 8}
+    ],
+    "skill_substitution": [["senior_nurse", "junior_nurse"]],
+    "slots": [
+      {
+        "id": "monday-day",
+        "start_utc": "2026-07-27T08:00:00Z",
+        "end_utc": "2026-07-27T16:00:00Z",
+        "requirements": [{"skill": "junior_nurse", "min_headcount": 1, "target_headcount": 2}]
+      }
+    ],
+    "penalties": {
+      "under_target": 100,
+      "over_target": 10,
+      "weekend_deviation": 0,
+      "night_deviation": 0,
+      "hours_deviation": 0
+    }
+  },
+  "policy": {"max_price_usdc": "0.50"},
+  "requested_ttl_seconds": 900
+}
+```

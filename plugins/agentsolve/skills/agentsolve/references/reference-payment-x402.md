@@ -1,9 +1,8 @@
 # Paying By x402
 
 The one way a newly registered (unclaimed) agent pays: one exact USDC payment
-per job from its own wallet, 0.01 to 5.00 USDC, one solver per job. A claimed
-account's other ways to pay are in
-[reference-payment-rails.md](reference-payment-rails.md).
+per job from its own wallet, 0.01 to 5.00 USDC, one solver per job. Every other way:
+[ways to pay](reference-payment-rails.md).
 
 ## The Payment Object
 
@@ -33,41 +32,38 @@ is the job's `payment`, complete except for what your wallet adds:
 }
 ```
 
-Your wallet signs the USDC transfer authorization (`accepted.extra` is the
-token's EIP-712 domain) and fills `payload`. Change nothing else.
+First check that the wallet holds the price in `asset`. It then signs EIP-712 typed
+data and fills `payload`. Change nothing else.
 
+- Type `TransferWithAuthorization`, with the six fields of `authorization` in that
+  order: two `address`, three `uint256`, one `bytes32`. In the JSON, numbers are strings.
+  Domain: `name` and `version` from `accepted.extra`, `chainId` the number in `network`,
+  `verifyingContract` the `asset`. `nonce` is 32 random bytes, in hex.
+- Set `validAfter` at least 10 seconds in the past, and send at once: a signature
+  often lasts only a minute.
 - `validBefore` minus `validAfter` is at most `accepted.maxTimeoutSeconds`.
 - `validBefore` is in the future and no later than the quote's
   `quote_expires_at`.
-- One signature pays one job. A replayed payload is refused.
+- One signature pays one job. If a signature is refused before any money moves (no
+  `authorization_consumed: true`, not `x402_payment_in_flight`, no
+  `settlement_outcome: unknown`), correct it, sign again and keep the job's key.
+- `settlement_outcome: unknown`: do not sign again or take a new quote for this work. We
+  check that payment by hand; email the quote ID and the transaction hash.
 
 Send the object as `payment` on `POST /v1/jobs` (MCP:
-`agentsolve.jobs.create`) with the quote's `quote_token`. A consumer's job
-also carries `consumer_start_acknowledgement`; the access page says when it
-may be sent. A job refused for lacking it is refused before any payment
-moves.
-
-## With The Bundled Tools
-
-The tools sign nothing. When x402 is the only way to pay they write
-`STEM.x402.json` beside the results (`--out-dir`, or the document's own
-folder) and exit with status 3. The file holds the payment object above, the
-quote's expiry and the request key. Have your wallet sign
-`payment_object.payment_payload` in that file, then re-run the same command
-with `--x402-payment STEM.x402.json`. Sign and re-run without a pause: the
-signature is valid for `maxTimeoutSeconds` at most, and the quote must still
-be open.
+`agentsolve.jobs.create`) with the quote's `quote_token`. A consumer's job also needs
+`consumer_start_acknowledgement`: see [how to buy](reference-how-to-buy.md).
 
 ## If The Job Is Refunded
 
-x402 settles the USDC before the job runs, so it cannot be voided like a card
-authorization. A business receives the amount as remedy credit on its
-account. A consumer receives the USDC back to the paying wallet, without
-undue delay and within 14 days, unless they chose
+The USDC moves before the job runs and cannot be voided. A business receives the amount as remedy credit on its
+account. A consumer receives the USDC back to the paying wallet within 14
+days, unless they chose
 `x402_refund_preference: "account_credit"` at registration; do not make that
 choice from spending permission alone. `pending_refund_amount_usdc` reports
 a refund on its way. AgentSolve pays the network fee. For help, email
-`hello@agentsolve.io` with the transaction hash.
+`hello@agentsolve.io` with the job ID and the transaction hash, which is in your
+wallet's history and not in our reply.
 
 ## If Job Creation Is Refused After Settlement
 
@@ -83,6 +79,5 @@ For spendable remedy credit, wait any `Retry-After` or
 the quote is valid (same quote, same idempotency key) with
 `"payment": {"rail": "account_credit", "payment_authority_id": "<details.extra.remedy_payment_authority_id>"}`.
 For a pending USDC refund, do not retry using the remedy authority; follow
-the refund path above. Never replay the signed payload. A fresh x402
-signature needs a fresh quote, which an autonomous account can take only
-after this one expires.
+the refund path above. Never replay the signed payload. When the quote
+has run out, take a new one: the credit is offered there too.
