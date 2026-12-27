@@ -1294,39 +1294,222 @@ def detect_format(path: str | Path, head: bytes | None = None) -> str:
     )
 
 
-INPUT_SCHEMA_VERSIONS = {
-    "1.1.tsp": "1.1.tsp.input.v1",
-    "1.2.vrp.cvrp": "1.2.vrp.cvrp.input.v4",
-    "2.1.lp": "2.1.lp.input.v2",
-    "2.2.milp": "2.2.milp.input.v2",
-    "4.1.scheduling.rcpsp": "4.1.scheduling.rcpsp.input.v3",
-    "4.2.scheduling.jssp": "4.2.scheduling.jssp.input.v3",
+"""Files the published translator refuses before the production parsers read them.
+
+A verified answer to the wrong problem is worse than a refusal. Each rule
+here covers a file that common readers take for different problems, or that
+states something the parsers would drop without saying so.
+``scripts/adoption_stage0_lint.py`` copies this module into the published
+``tools/translate.py``, so it uses the standard library and the parsers only.
+"""
+
+
+import gzip
+import re
+
+
+_NAMED_ITEMS = 5
+_PLAIN_NUMBER = re.compile(r"[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?", re.ASCII)
+_PROJECT_TABLE = re.compile(
+    r"(PRECEDENCE RELATIONS|REQUESTS/DURATIONS|RESOURCEAVAILABILITIES):", re.IGNORECASE
+)
+_HIDDEN_LINE_BREAK = re.compile("[\\x0b\\x0c\\x1c-\\x1e\\x85]")
+_LONE_CARRIAGE_RETURN = re.compile(r"\r(?![\r\n])")
+_UNUSUAL_SPACE = re.compile(r"[^\S \t\r\n]")
+_MAXIMISE_COMMENT = re.compile(r"\*\s*SENSE\s*:\s*MAX", re.IGNORECASE)
+_MPS_SECTION_ORDER = ("NAME", "ROWS", "COLUMNS", "RHS", "BOUNDS", "ENDATA")
+_MPS_MARKERS = ("'INTORG'", "'INTEND'")
+# One common reader starts a new section at these words, even on an indented line.
+_READ_AS_SECTIONS = frozenset({"NAME", "OBJSENSE"})
+_READ_AS_INFINITE = 1e20
+_SECTION_NAME = re.compile(r"([A-Z_]+_SECTION)\s*(:?)")
+
+_TOUR_LINES = frozenset(
+    {
+        "NAME",
+        "TYPE",
+        "COMMENT",
+        "DIMENSION",
+        "EDGE_WEIGHT_TYPE",
+        "EDGE_WEIGHT_FORMAT",
+        "NODE_COORD_TYPE",
+        "DISPLAY_DATA_TYPE",
+        "NODE_COORD_SECTION",
+        "EDGE_WEIGHT_SECTION",
+        "DISPLAY_DATA_SECTION",
+    }
+)
+# The vehicle routing parser refuses DISTANCE and SERVICE_TIME itself.
+_VEHICLE_LINES = _TOUR_LINES | {
+    "CAPACITY",
+    "VEHICLES",
+    "DISTANCE",
+    "SERVICE_TIME",
+    "DEMAND_SECTION",
+    "DEPOT_SECTION",
 }
 
-_FORMAT_PROBLEM_TYPES = {
-    FORMAT_TSPLIB: "1.1.tsp",
-    FORMAT_CVRPLIB: "1.2.vrp.cvrp",
-    FORMAT_PSPLIB_SM: "4.1.scheduling.rcpsp",
-    FORMAT_TAILLARD: "4.2.scheduling.jssp",
-}
 
-_NAMED_VARIABLES = 5
+def _refuse(problems: list[str]) -> None:
+    if problems:
+        shown = "; ".join(problems[:_NAMED_ITEMS])
+        more = len(problems) - _NAMED_ITEMS
+        raise NativeFormatError(shown + (f"; and {more} more" if more > 0 else ""))
 
 
-def _refuse_unstated_integer_limits(data: bytes) -> None:
+def _whole_number(token: str, where: str) -> int:
+    try:
+        return int(token)
+    except ValueError as exc:
+        raise NativeFormatError(f"{where}: {token!r} is not a whole number") from exc
+
+
+def plain_lines(data: bytes) -> str:
+    """Decode a routing or project file so that every reader sees the same lines.
+
+    ``splitlines()`` also breaks on rare control characters, one of which is
+    part of an accented letter in UTF-8. The refusals and the parsers must not
+    disagree on where a line ends, so only the usual line breaks remain. A
+    byte-order mark, which some editors add, is no part of the first line.
+    """
+    return _HIDDEN_LINE_BREAK.sub(" ", data.removeprefix(b"\xef\xbb\xbf").decode("latin-1"))
+
+
+def _mps_text(data: bytes) -> str:
+    if data[:2] == b"\x1f\x8b":
+        data = gzip.decompress(data)
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError:
+        return data.decode("latin-1")
+
+
+def refuse_disputed_mps(data: bytes) -> None:
+    """Refuse an MPS file whose lines common readers take differently."""
+    text = _mps_text(data)
+    if _UNUSUAL_SPACE.search(text):
+        raise NativeFormatError(
+            "the file holds an unusual space character that readers split "
+            "differently; use plain spaces or tabs"
+        )
+    if _LONE_CARRIAGE_RETURN.search(text):
+        raise NativeFormatError(
+            "the file holds a carriage return with no line feed after it, where "
+            "only some readers end the line; save it with one kind of line ending"
+        )
+    problems: list[str] = []
+    section = ""
+    last_column = ""
+    finished_columns: set[str] = set()
+    upper_limits: set[str] = set()
+    for number, raw_line in enumerate(text.splitlines(), start=1):
+        tokens = raw_line.split()
+        if not tokens:
+            continue
+        indented = raw_line[0] in " \t"
+        if tokens[0].startswith("*"):
+            if indented:
+                problems.append(
+                    f"line {number}: starts with '*' after a space, which some "
+                    f"readers take as a comment and others as the name "
+                    f"{tokens[0]!r}; rename it without the '*', or start a "
+                    "comment in the first column"
+                )
+            elif _MAXIMISE_COMMENT.match(raw_line):
+                problems.append(
+                    f"line {number}: a comment says the model is maximised, but "
+                    "MPS readers skip comments and minimise. Write it as a "
+                    "minimisation: in PuLP, writeMPS(path, mpsSense=1); "
+                    "otherwise change the sign of every objective coefficient "
+                    "and the comment to *SENSE:Minimize. The best value then "
+                    "has the opposite sign"
+                )
+            continue
+        if section == "ENDATA":
+            problems.append(
+                f"line {number}: some readers stop there; nothing may stand after ENDATA"
+            )
+            break
+        if not indented:
+            header = tokens[0].upper()
+            if header in _MPS_SECTION_ORDER:
+                if section and _MPS_SECTION_ORDER.index(header) < _MPS_SECTION_ORDER.index(section):
+                    problems.append(
+                        f"line {number}: {header} comes after {section}; keep the "
+                        f"order {', '.join(_MPS_SECTION_ORDER)}"
+                    )
+                if header != "NAME" and len(tokens) > 1:
+                    problems.append(
+                        f"line {number}: the {header} line holds more than its "
+                        "name; put data on indented lines below it"
+                    )
+                section = header
+            continue
+
+        if tokens[0] in _READ_AS_SECTIONS:
+            problems.append(
+                f"line {number}: some readers take {tokens[0]!r} as the start of "
+                "a section; rename it"
+            )
+        if section in ("COLUMNS", "RHS") and len(tokens) > 5:
+            problems.append(
+                f"line {number}: some readers skip all but the first two values "
+                "on a line; put at most two on each"
+            )
+        values: list[str] = []
+        if section == "COLUMNS":
+            if any(token.strip("'\"").upper() == "MARKER" for token in tokens):
+                if len(tokens) != 3 or tokens[1] != "'MARKER'" or tokens[2] not in _MPS_MARKERS:
+                    problems.append(
+                        f"line {number}: write a whole-number marker as "
+                        "MARKER1 'MARKER' 'INTORG' or MARKER2 'MARKER' "
+                        "'INTEND', in capitals and with the quotes"
+                    )
+                finished_columns.add(last_column)
+                last_column = ""
+                continue
+            if tokens[0] != last_column:
+                if tokens[0] in finished_columns:
+                    problems.append(
+                        f"line {number}: keep all lines of the variable "
+                        f"{tokens[0]!r} together, on one side of any marker"
+                    )
+                finished_columns.add(last_column)
+                last_column = tokens[0]
+            values = tokens[2::2]
+        elif section == "RHS":
+            values = tokens[2::2]
+        elif section == "BOUNDS" and len(tokens) == 4:
+            kind, variable = tokens[0].upper(), tokens[2]
+            values = tokens[3:]
+            if kind == "UP":
+                upper_limits.add(variable)
+            elif variable in upper_limits:
+                problems.append(
+                    f"line {number}: some readers drop the upper limit of "
+                    f"{variable!r} here; put its {kind} line before its UP line"
+                )
+        for value in values:
+            if not _PLAIN_NUMBER.fullmatch(value):
+                problems.append(
+                    f"line {number}: write {value!r} as a plain number such as 1000 or 1e3"
+                )
+            elif section != "BOUNDS" and abs(float(value)) >= _READ_AS_INFINITE:
+                problems.append(
+                    f"line {number}: readers take {value} as infinite; use a "
+                    "smaller number, or leave the row out if it limits nothing"
+                )
+    _refuse(problems)
+
+
+def refuse_unstated_integer_limits(data: bytes) -> None:
     """Refuse a whole-number variable whose file states no limit for it.
 
     MPS readers disagree on what the silence means: common ones cap such a
     variable at 1, ``convert_mps`` leaves it without an upper limit. One
     stated limit settles it, a lower one included.
     """
-    if data[:2] == b"\x1f\x8b":
-        data = gzip.decompress(data)
-    try:
-        text = data.decode("utf-8")
-    except UnicodeDecodeError:
-        text = data.decode("latin-1")
-    model = parse_mps(text)
+    model = parse_mps(_mps_text(data))
     unstated = sorted(
         variable
         for variable in model.marker_integers
@@ -1334,8 +1517,8 @@ def _refuse_unstated_integer_limits(data: bytes) -> None:
     )
     if not unstated:
         return
-    named = ", ".join(repr(variable) for variable in unstated[:_NAMED_VARIABLES])
-    if len(unstated) > _NAMED_VARIABLES:
+    named = ", ".join(repr(variable) for variable in unstated[:_NAMED_ITEMS])
+    if len(unstated) > _NAMED_ITEMS:
         named += (
             f" and others ({len(unstated)} variables in all: every one between "
             "the INTORG and INTEND markers with no line in BOUNDS)"
@@ -1352,6 +1535,108 @@ def _refuse_unstated_integer_limits(data: bytes) -> None:
     )
 
 
+def refuse_unread_routing_lines(text: str, *, vehicles: bool, file_label: str) -> None:
+    """Refuse a TSPLIB or CVRPLIB file that states more than the parser reads."""
+    known = _VEHICLE_LINES if vehicles else _TOUR_LINES
+    problems: list[str] = []
+    headers: set[str] = set()
+    demands: set[int] = set()
+    section = ""
+    ended = False
+    for number, raw_line in enumerate(text.splitlines(), start=1):
+        line = raw_line.strip()
+        if not line:
+            continue
+        where = f"{file_label} line {number}"
+        if ended:
+            problems.append(f"{where}: some readers stop there; nothing may stand after EOF")
+            break
+        if line == "EOF":
+            ended = True
+        elif heading := _SECTION_NAME.fullmatch(line):
+            section = heading[1]
+            if section in known and heading[2]:
+                problems.append(f"{where}: delete the colon after {section}")
+            elif section not in known:
+                problems.append(
+                    f"{where}: {section} is not read, and leaving it out would "
+                    "change the problem; write the problem as JSON from its "
+                    "problem-type reference instead"
+                )
+        elif section:
+            if line[0].isalpha():
+                problems.append(
+                    f"{where}: {line!r} stands inside {section} and is not read; "
+                    "move headers above the first section"
+                )
+            elif section == "DEMAND_SECTION":
+                # Compared as the parser does: "2" and "02" are one stop.
+                stop = _whole_number(line.split()[0], where)
+                if stop in demands:
+                    problems.append(f"{where}: stop {stop} has a second demand")
+                demands.add(stop)
+        elif ":" in line:
+            key, _, value = (part.strip() for part in line.partition(":"))
+            key = key.upper()
+            if key in headers and key != "COMMENT":
+                problems.append(f"{where}: {key} is stated twice")
+            headers.add(key)
+            one_tour = key == "VEHICLES" and value == "1"
+            if key not in known and not one_tour:
+                problems.append(
+                    f"{where}: the header {key} is not read. Delete the line if "
+                    "it only informs; if it limits the routes, write the problem "
+                    "as JSON from its problem-type reference instead"
+                )
+        else:
+            problems.append(f"{where}: {line!r} is not read; write headers as KEY : value")
+    _refuse(problems)
+
+
+def refuse_repeated_project_jobs(text: str, *, file_label: str) -> None:
+    """Refuse a PSPLIB file with two rows for one job, or one table twice."""
+    problems: list[str] = []
+    seen: set[int] = set()
+    tables: set[str] = set()
+    table = ""
+    for number, raw_line in enumerate(text.splitlines(), start=1):
+        heading = _PROJECT_TABLE.match(raw_line)
+        if heading:
+            table = heading.group(1).upper()
+            if table in tables:
+                problems.append(f"{file_label} line {number}: the table {table} is stated twice")
+            tables.add(table)
+            seen = set()
+            continue
+        tokens = raw_line.split()
+        if not table or table == "RESOURCEAVAILABILITIES" or not tokens:
+            continue
+        if tokens[0].isdigit():
+            where = f"{file_label} line {number}"
+            job = _whole_number(tokens[0], where)
+            if job in seen:
+                problems.append(f"{where}: job {job} has a second row under {table}")
+            seen.add(job)
+    _refuse(problems)
+
+
+INPUT_SCHEMA_VERSIONS = {
+    "1.1.tsp": "1.1.tsp.input.v1",
+    "1.2.vrp.cvrp": "1.2.vrp.cvrp.input.v4",
+    "2.1.lp": "2.1.lp.input.v2",
+    "2.2.milp": "2.2.milp.input.v2",
+    "4.1.scheduling.rcpsp": "4.1.scheduling.rcpsp.input.v3",
+    "4.2.scheduling.jssp": "4.2.scheduling.jssp.input.v3",
+}
+
+_FORMAT_PROBLEM_TYPES = {
+    FORMAT_TSPLIB: "1.1.tsp",
+    FORMAT_CVRPLIB: "1.2.vrp.cvrp",
+    FORMAT_PSPLIB_SM: "4.1.scheduling.rcpsp",
+    FORMAT_TAILLARD: "4.2.scheduling.jssp",
+}
+
+
 def translate_native(
     path: str | Path,
     *,
@@ -1366,7 +1651,8 @@ def translate_native(
     file_label = file_path.name
 
     if resolved_format == FORMAT_TSPLIB:
-        text = data.decode("latin-1")
+        text = plain_lines(data)
+        refuse_unread_routing_lines(text, vehicles=False, file_label=file_label)
         is_atsp = file_path.suffix.lower() == ".atsp" or bool(
             re.search(r"(?im)^TYPE\s*:\s*ATSP\b", text)
         )
@@ -1377,18 +1663,24 @@ def translate_native(
         )
         problem_type = _FORMAT_PROBLEM_TYPES[FORMAT_TSPLIB]
     elif resolved_format == FORMAT_CVRPLIB:
+        text = plain_lines(data)
+        refuse_unread_routing_lines(text, vehicles=True, file_label=file_label)
         converted = convert_vrp(
-            data.decode("latin-1"),
+            text,
             vehicle_count=vehicle_count,
             file_label=file_label,
         )
         problem_type = _FORMAT_PROBLEM_TYPES[FORMAT_CVRPLIB]
     elif resolved_format == FORMAT_MPS:
+        # The parser speaks first: no advice on a file it cannot accept anyway.
         converted = convert_mps(data, file_label=file_label)
-        _refuse_unstated_integer_limits(data)
+        refuse_disputed_mps(data)
+        refuse_unstated_integer_limits(data)
         problem_type = str(converted["problem_type"])
     elif resolved_format == FORMAT_PSPLIB_SM:
-        converted = convert_sm(data.decode("latin-1"), file_label=file_label)
+        text = plain_lines(data)
+        refuse_repeated_project_jobs(text, file_label=file_label)
+        converted = convert_sm(text, file_label=file_label)
         converted["node_numbering"] = None
         problem_type = _FORMAT_PROBLEM_TYPES[FORMAT_PSPLIB_SM]
     elif resolved_format == FORMAT_TAILLARD:

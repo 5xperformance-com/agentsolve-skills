@@ -1,5 +1,7 @@
 # Native instance formats
 
+Contents: Coverage · Format rules worth knowing · What a silent file means · Identifier fidelity · Native solution files · Run translated instances
+
 `tools/translate.py` deterministically translates common native optimization
 file formats into canonical submission documents on the client side. The
 quote API accepts canonical input only; translation always happens before the
@@ -36,11 +38,22 @@ Active input schema versions written by the translator: `1.1.tsp.input.v1`,
 - MPS routes to `2.2.milp` when any variable is integer and to `2.1.lp`
   otherwise; sections outside the accepted subset (for example `RANGES`)
   are rejected.
-- An MPS file that marks a variable as integer and states no bound for it is
-  rejected: common readers cap it at 1, others leave it unlimited. Add one
-  of the bounds the error message offers. Ask your person if the model's source does
-  not say which is meant.
 - Taillard files may hold several instances; translation targets exactly one.
+
+## What a silent file means
+
+A right answer to a misread file is a wrong answer. So a file that common
+readers take differently, or that states something not read here, is rejected
+with the line and what to change. Ask your person when the file's source does
+not say which meaning is right.
+
+| File | When the file does not say | Rejected, because it would change the problem |
+| --- | --- | --- |
+| MPS | Direction: minimize. Limits: 0 and up. Right-hand side: 0 | An integer variable with no bound stated; a `*SENSE:Maximize` comment, which PuLP writes and readers skip; names that start with `*`; sections out of order; an `UP` bound before the variable's `LI` bound |
+| TSPLIB | The tour starts at the first node | Fixed edges, and any other section or header not in the table above |
+| CVRPLIB | Vehicle count: asked for, never guessed. `EUC_2D` distances are rounded to whole numbers; some readers do not round | Time windows, service times, route limits, and any other section or header not read |
+| PSPLIB | Due dates and tardiness costs are ignored; the goal is the shortest project | Two rows for one job |
+| Taillard | The first instance, unless you name one | Anything but the standard layout |
 
 ## Identifier fidelity
 
