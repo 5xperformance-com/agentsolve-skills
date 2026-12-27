@@ -1310,6 +1310,47 @@ _FORMAT_PROBLEM_TYPES = {
     FORMAT_TAILLARD: "4.2.scheduling.jssp",
 }
 
+_NAMED_VARIABLES = 5
+
+
+def _refuse_unstated_integer_limits(data: bytes) -> None:
+    """Refuse a whole-number variable whose file states no limit for it.
+
+    MPS readers disagree on what the silence means: common ones cap such a
+    variable at 1, ``convert_mps`` leaves it without an upper limit. One
+    stated limit settles it, a lower one included.
+    """
+    if data[:2] == b"\x1f\x8b":
+        data = gzip.decompress(data)
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        text = data.decode("latin-1")
+    model = parse_mps(text)
+    unstated = sorted(
+        variable
+        for variable in model.marker_integers
+        if variable not in model.lower_bounds and variable not in model.upper_bounds
+    )
+    if not unstated:
+        return
+    named = ", ".join(repr(variable) for variable in unstated[:_NAMED_VARIABLES])
+    if len(unstated) > _NAMED_VARIABLES:
+        named += (
+            f" and others ({len(unstated)} variables in all: every one between "
+            "the INTORG and INTEND markers with no line in BOUNDS)"
+        )
+    raise NativeFormatError(
+        f"no limit is stated for the whole-number variable(s) {named}. Common "
+        "MPS readers cap such a variable at 1; others leave it unlimited, "
+        "which is a different problem. Say what you mean with one line for each "
+        "variable in the BOUNDS section, which stands after RHS and before "
+        "ENDATA: ' UP <set> <variable> 1' for 0 or 1, ' UP <set> <variable> "
+        "<limit>' for another upper limit, or ' LI <set> <variable> 0' for no "
+        "upper limit. <set> is the name the file's BOUNDS lines already use, "
+        "or BND if it has none"
+    )
+
 
 def translate_native(
     path: str | Path,
@@ -1344,6 +1385,7 @@ def translate_native(
         problem_type = _FORMAT_PROBLEM_TYPES[FORMAT_CVRPLIB]
     elif resolved_format == FORMAT_MPS:
         converted = convert_mps(data, file_label=file_label)
+        _refuse_unstated_integer_limits(data)
         problem_type = str(converted["problem_type"])
     elif resolved_format == FORMAT_PSPLIB_SM:
         converted = convert_sm(data.decode("latin-1"), file_label=file_label)

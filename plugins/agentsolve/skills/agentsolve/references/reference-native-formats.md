@@ -36,6 +36,10 @@ Active input schema versions written by the translator: `1.1.tsp.input.v1`,
 - MPS routes to `2.2.milp` when any variable is integer and to `2.1.lp`
   otherwise; sections outside the accepted subset (for example `RANGES`)
   are rejected.
+- An MPS file that marks a variable as integer and states no bound for it is
+  rejected: common readers cap it at 1, others leave it unlimited. Add one
+  of the bounds the error message offers. Ask your person if the model's source does
+  not say which is meant.
 - Taillard files may hold several instances; translation targets exactly one.
 
 ## Identifier fidelity
