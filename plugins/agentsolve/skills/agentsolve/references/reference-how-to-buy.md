@@ -28,9 +28,10 @@ Open the page of the class ([which class?](class-selection.md)). Copy its exampl
 request and replace `input` with your data. If a rule you need is not on that
 page, it is not supported: say so instead of leaving the rule out.
 
-**Rounding.** For routing, send distances and times with at most 3 decimals. More
-digits rule out some solvers or make them fail. The answer is checked against the
-rounded numbers, so round travel times up when there are windows or a time limit.
+**Rounding.** For routing, send times with at most 3 decimals, and distances of at most
+300,000 with the decimal point left out (300.000, 3000.00). More rules out good
+solvers. The answer is checked against the rounded numbers, so round travel times up
+when there are windows or a time limit.
 
 ## Quote
 
@@ -61,7 +62,6 @@ The quote checks your input, free. Keep from the reply:
 - `candidates[]`: the solvers that can take the job, each with
   `solver_admission_id`, its engine `solver_slot`, and `price_locked_usdc`, the
   whole price. No tax or fee is added to it.
-- `effective_solver_hints`
 - `payment_requirement.options[]`: use one with `"available": true`
 
 **Which solver?** Each candidate takes your problem, and the same checker judges its
@@ -76,15 +76,13 @@ recommendation.
   "idempotency_key": "monday-routes-job-1",
   "quote_token": "<from the quote>",
   "selected_algorithms": ["<a solver_admission_id from the quote>"],
-  "solver_hints": {"time_limit_seconds": 30},
   "payment": {"rail": "account_credit", "payment_authority_id": "<from the quote>"}
 }
 ```
 
 - `selected_algorithms` takes the ID, not the engine name. To let the platform
   choose, send `"auto_route": true` instead, never both.
-- `solver_hints` is the quote's `effective_solver_hints`, copied exactly. Leave it
-  out when that is null.
+- Leave `solver_hints` out: the job runs with the time budget the quote holds.
 - `payment` is the available option's `instructions.payment_object`. A new
   account pays from its wallet, which adds a signature:
   [paying by wallet](reference-payment-x402.md).
@@ -124,7 +122,7 @@ Do not build your own solver or checker to confirm a settled answer.
 
 | Refusal | Do this |
 |---|---|
-| `QUOTE_HINTS_MISMATCH` | Copy the quote's `effective_solver_hints` into `solver_hints`. |
+| `QUOTE_HINTS_MISMATCH` | Leave `solver_hints` out. |
 | `SELECTED_ALGORITHM_NOT_IN_QUOTE` | Send a `solver_admission_id` from this quote. |
 | `QUOTE_EXPIRED` | Quote again with a new `idempotency_key`. |
 | 402, `x402_payment_in_flight` | Wait, then send the same request again. Never pay anew. |

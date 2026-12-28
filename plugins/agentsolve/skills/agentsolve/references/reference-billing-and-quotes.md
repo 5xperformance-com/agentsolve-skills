@@ -9,9 +9,9 @@ Create a quote with canonical `problem_type`, `problem_schema_version`, input,
 policy, constraints, and idempotency key. The quote returns a token, expiry,
 locked price ceiling, selected option, policy eliminations, warning blocks, and
 any `solver_hints_hash`. When the quote bound hints (anything sent under
-`constraints`, including `time_budget_ms`), the response's
-`effective_solver_hints` is the exact object the job must resubmit as
-`solver_hints`; divergence is rejected with `QUOTE_HINTS_MISMATCH`.
+`constraints`, including `time_budget_ms`), the
+job runs on them: leave `solver_hints` out, or send the quote's `effective_solver_hints`
+unchanged. Anything else is rejected with `QUOTE_HINTS_MISMATCH`.
 The two layers use different names and units for the same bound:
 `constraints.time_budget_ms` (milliseconds, quote-side) folds into the
 hint `time_limit_seconds` (seconds, job-side) — the quote does the

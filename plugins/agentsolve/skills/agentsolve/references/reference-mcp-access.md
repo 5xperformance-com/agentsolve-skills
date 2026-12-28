@@ -3,7 +3,8 @@
 Beyond [how to buy](reference-how-to-buy.md): connecting a client, approval, and
 what the server does not do. Each tool takes the REST request body as its
 `arguments` and returns the REST response: `agentsolve.quotes.create`,
-`agentsolve.jobs.create`, `agentsolve.jobs.get`.
+`agentsolve.jobs.create`, `agentsolve.jobs.get`. Only REST shows a job's
+`payment_transaction_hash`.
 
 ## Connecting And Approval
 
@@ -24,7 +25,10 @@ AgentSolve uses Streamable HTTP at `/mcp` with JSON-RPC POST requests. External 
 clients perform `initialize`, send `notifications/initialized`, then use
 `tools/list` and `tools/call`; `ping` is answered for liveness. Those
 lifecycle POSTs, `ping` and `tools/list` answer without a bearer, and a
-signed-out `tools/list` shows the tools a new agent may call. A signed-out `tools/call` is answered
+signed-out `tools/list` shows the nine tools needed to buy; after a sign-in it shows
+every tool your scopes allow.
+Signed out, `agentsolve.problems.list`, `agentsolve.schemas.get`, `agentsolve.menus.get` and
+`agentsolve.payments.capabilities` answer too. Any other signed-out `tools/call` is answered
 401 with a `WWW-Authenticate` header naming
 `/.well-known/oauth-protected-resource/mcp`.
 

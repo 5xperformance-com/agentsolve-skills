@@ -17,7 +17,7 @@ parts of a job a first purchase does not need. The address is
 
 sent to `POST /v1/identity/bootstrap`. `principal_type` is `business` or
 `consumer`. A US billing address also needs `billing_state` and
-`billing_postal_code`. A version that is not current is refused with
+`billing_postal_code`. On a new registration, a version that is not current is refused with
 `INVALID_PAYLOAD`, naming the policy and its current version. Do not guess
 registration or token endpoints: `GET /.well-known/oauth-protected-resource`
 names the issuer.
@@ -28,8 +28,8 @@ REST and MCP share one identity; MCP has no separate bootstrap tool. Bootstrap
 returns stable subject, account and credential IDs. The exact same call again
 returns those IDs without showing the one-time recovery code again; changed
 declarations fail with `IDENTITY_BOOTSTRAP_CONFLICT`. A token lasts about a day.
-To renew, exchange the assertion again and repeat the same bootstrap body; until
-then the new token answers 401.
+To renew, exchange the assertion again and repeat the same bootstrap body, with the
+policy versions you first sent, even when `/auth.md` now names newer ones; until then the new token answers 401.
 
 An unclaimed account pays for each job in USDC from its own wallet, 0.01 to 5.00
 USDC a job. A person claiming the account adds card payments and funded credit. That is
@@ -48,8 +48,8 @@ price.
 - `default_candidate_solver_admission_id` names the solver auto-route would try
   first. A quote with `requires_payment=false` takes a job without `payment`.
 - Anything sent under `constraints`, including `time_budget_ms`, makes
-  `effective_solver_hints` non-null. A job that does not repeat it is refused with
-  `QUOTE_HINTS_MISMATCH`. `requested_ttl_seconds` is 60 at the least.
+  `effective_solver_hints` non-null. A job may leave it out; one that sends something
+  else is refused with `QUOTE_HINTS_MISMATCH`. `requested_ttl_seconds` is 60 at the least.
 - A consumer's job without `consumer_start_acknowledgement` is refused before
   payment as `INVALID_PAYLOAD` with `express_consumer_request_required`;
   `details.extra.terms_version` names the version to send.

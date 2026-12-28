@@ -48,7 +48,8 @@ data and fills `payload`. Change nothing else.
   `authorization_consumed: true`, not `x402_payment_in_flight`, no
   `settlement_outcome: unknown`), correct it, sign again and keep the job's key.
 - `settlement_outcome: unknown`: do not sign again or take a new quote for this work. We
-  check that payment by hand; email the quote ID and the transaction hash.
+  check that payment by hand; email the quote ID and the transaction hash from
+  your wallet's history.
 
 Send the object as `payment` on `POST /v1/jobs` (MCP:
 `agentsolve.jobs.create`) with the quote's `quote_token`. A consumer's job also needs
@@ -62,8 +63,9 @@ days, unless they chose
 `x402_refund_preference: "account_credit"` at registration; do not make that
 choice from spending permission alone. `pending_refund_amount_usdc` reports
 a refund on its way. AgentSolve pays the network fee. For help, email
-`hello@agentsolve.io` with the job ID and the transaction hash, which is in your
-wallet's history and not in our reply.
+`hello@agentsolve.io` with the job ID and the transaction hash: read
+`payment_transaction_hash` over REST, not MCP, at `GET /v1/jobs/{job_id}` or on the
+purchase confirmation.
 
 ## If Job Creation Is Refused After Settlement
 

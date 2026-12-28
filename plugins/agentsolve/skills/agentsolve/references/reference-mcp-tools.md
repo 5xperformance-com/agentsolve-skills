@@ -84,14 +84,15 @@ itself.
 
 Every static tool descriptor publishes its requirement as
 `x-agentsolve-required-scope`; runtime `tools/list` still filters the catalog
-to scopes held by the caller.
+to scopes held by the caller. The live list leaves out what replies look like; the published
+`mcp-tools.json` has it.
 
 Solver hints are backend-neutral execution modifiers. Use only published fields
 — `time_limit_seconds`, `mip_gap_relative`, `mip_gap_absolute`, `threads`,
 and `random_seed` — when discovery says the class supports them. Hints bind
 at quote time: send them as `constraints.solver_hints`, then resubmit the
-quote's returned `effective_solver_hints` verbatim as the job's
-`solver_hints`; any divergence is rejected with `QUOTE_HINTS_MISMATCH`.
+quote's returned `effective_solver_hints` verbatim as the job's `solver_hints`, or
+leave them out; any divergence is rejected with `QUOTE_HINTS_MISMATCH`.
 
 ## Feedback Tools
 

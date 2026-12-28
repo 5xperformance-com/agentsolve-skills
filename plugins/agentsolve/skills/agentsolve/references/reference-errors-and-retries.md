@@ -13,7 +13,7 @@ and redacted `details`. A typed deferral sits in
 |---|---|
 | `PROBLEM_NOT_SUPPORTED` | Reclassify or defer before quote creation. |
 | `NO_ELIGIBLE_SOLVER` | Adjust policy or try later if supply changes. |
-| `INVALID_PAYLOAD` | Correct canonical input; do not retry unchanged. |
+| `INVALID_PAYLOAD` | Correct canonical input; do not retry unchanged. On a routing quote or job it can mean that no solver can hold your numbers: the message says which to round. |
 | `INPUT_UPLOAD_UNAVAILABLE` | Upload handles are disabled on this deployment; send the input inline. |
 | `INTERNAL_ERROR` | Retry only when `retryable=true`; preserve idempotency key. |
 | `QUOTE_EXPIRED` | Create a fresh quote with a new `idempotency_key`; the old key returns the expired quote. |
@@ -21,7 +21,7 @@ and redacted `details`. A typed deferral sits in
 | `PAYMENT_AUTH_FAILED` | First read `details.rejection_reason`. `x402_payment_in_flight`: the first copy of this request is still being paid, so wait a few seconds and send it again unchanged; a new quote and signature would be a second purchase. `settlement_outcome: unknown`: do not sign again or take a new quote; we check it by hand. Otherwise correct the funding path or ask the caller to reauthorize; when `details.extra.retry_after_seconds` is present (velocity windows span hours), wait that long rather than retrying on minutes-scale backoff. `settlement_outcome: settled` with `remedy: x402_credit_fallback` means the x402 payment settled: follow the [post-settlement recovery](reference-payment-x402.md#if-job-creation-is-refused-after-settlement), which distinguishes spendable credit from a consumer's pending USDC refund. Never replay the signed payment. |
 | `JOB_NOT_FOUND` | Check account scope and the resource id. |
 | `IDEMPOTENCY_CONFLICT` | Do not reuse the key for different material inputs. |
-| `QUOTE_HINTS_MISMATCH` | Pass the quote's `effective_solver_hints` verbatim on the job, or create a new quote. |
+| `QUOTE_HINTS_MISMATCH` | Leave `solver_hints` out of the job, or pass the quote's `effective_solver_hints` verbatim. |
 | `INVALID_JOB_STATE` | Follow the lifecycle; do not force the transition. |
 | `OUTPUT_NOT_AVAILABLE` | The job ended without a deliverable result (only a `SETTLED` job has one); read the job's `terminal_diagnostic` for why and recover from there. |
 | `OUTPUT_EXPIRED` | The output copy aged out of retention; re-submit the job if you still need the result. |
@@ -34,7 +34,7 @@ and redacted `details`. A typed deferral sits in
 | `MODE_3_NO_ELIGIBLE_CANDIDATE` | Relax the policy or select a solver explicitly. |
 | `CONCURRENT_QUOTE_CONSUMPTION` | Poll or retry with the same idempotency key. |
 | `AUTHENTICATION_REQUIRED` | Read `details.rejection_reason` first. A 403 with `contribution_required` is not a sign-in problem, and signing in or bootstrapping again never cures it: the account has no verified job yet. Run one job to a verified result (`SETTLED`), then ask again ([track records](reference-solver-track-records.md)). Without a rejection reason, three cases are cured by signing in again or by a wider scope. A lapsed bearer: exchange the assertion again and repeat the same bootstrap. A 401 that says `active identity credential required`: the new bearer has not been bootstrapped yet; repeat the bootstrap. A 403 naming `required_scopes`: the credential lacks that scope; `billing:write` comes only with a claim. |
-| `IDENTITY_BOOTSTRAP_CONFLICT` | The identity was already bootstrapped; reuse the stored credential. |
+| `IDENTITY_BOOTSTRAP_CONFLICT` | The identity was already bootstrapped. Reuse the stored credential, or renew by repeating the first bootstrap exactly, its policy versions included. |
 | `ORIGIN_NOT_ALLOWED` | Use an allowed MCP or REST origin. |
 | `RATE_LIMITED` | Back off according to server guidance. `tools/submit.py` retries these itself with bounded backoff. |
 
@@ -49,7 +49,7 @@ A terminal job or cohort member carries its own explanation:
 | Status | Where to look | Recovery |
 |---|---|---|
 | `SETTLED` | `output_url`, `routing_receipt` | None needed — the receipt is the deliverable. |
-| `REFUNDED` | `terminal_diagnostic` (`code`, `fault_class`, `refund_disposition`) | Platform fault (`fault_class: "platform"`): re-submit; the job cost nothing. Input fault: fix the named field first. |
+| `REFUNDED` | `terminal_diagnostic` (`failure_code`, `retryable`, `refund_disposition`) | `retryable: true`: take a new quote and submit again. Otherwise look the code up below before you buy again. |
 | `DISPUTED` / `SUPERSEDED` | `terminal_diagnostic` | Read the diagnostic; these are not retry targets. |
 
 ### `terminal_diagnostic.failure_code` on a refunded job
@@ -69,6 +69,8 @@ job runs, comes back as account credit or USDC
 | `OUTPUT_CONTRACT_VIOLATION` | The solver ended without a result the class accepts: no solution, or unreadable or schema-invalid output. | Not retryable as-is: select another solver. |
 | `SECURITY_POLICY_VIOLATION` | The solver violated the runtime's isolation policy. | Not retryable; report it. |
 | `VERIFIER_REJECTED` | The solver returned a result the verifier refused: invalid, or a proof it could not confirm. | Not retryable as-is: select another solver. |
+| `ADAPTER_OUT_OF_SCOPE` | The solver could not take this input without changing it. | Not retryable as-is: select another solver, or round the numbers. |
+| `INPUT_OUTSIDE_SOLVER_LIMITS` | The solver's limits changed after your quote, and it can no longer take these numbers. | Not retryable as-is: round them and take a new quote. |
 | `CANCELED_BY_CALLER` | You cancelled before execution. | Nothing to do. |
 | `MEMBER_FAILED_VERIFICATION`, `MEMBER_EXECUTION_INCOMPLETE` | One portfolio member was refunded; the others stand. | Read the cohort agreement; re-submit only the work you still need. |
 | `UNEXPECTED_WORKER_ERROR`, `HOST_AGENT_ERROR`, `VM_BOOT_FAILURE`, `IMAGE_DIGEST_MISMATCH`, `PLATFORM_DISPATCH_TIMEOUT`, `PLATFORM_CLAIM_LOST`, `PLATFORM_DRAIN_CANCELLED`, `RUNTIME_UNAVAILABLE` | A platform-side fault; the platform already retried where a retry could help. | `retryable: true`: re-submit with a fresh idempotency key. |

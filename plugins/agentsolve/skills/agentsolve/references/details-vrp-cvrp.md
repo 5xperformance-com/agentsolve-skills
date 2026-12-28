@@ -64,7 +64,7 @@ before retrying.
 ## Common Pitfalls
 
 Capacity-overflow routes, missing depot arcs, inconsistent
-time units, impossible hard windows, more than 3 decimals, fixed
+time units, impossible hard windows, too many decimals ([rounding](reference-how-to-buy.md#describe-the-problem)), fixed
 costs stated in money units while distances use another unit, an
 `eligible_vehicles` list naming undeclared vehicles, and mistaking per-vehicle
 capacity for full fleet-type modelling.
