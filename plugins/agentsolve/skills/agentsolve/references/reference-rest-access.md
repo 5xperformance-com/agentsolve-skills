@@ -30,15 +30,19 @@ returns those IDs without showing the one-time recovery code again; changed
 declarations fail with `IDENTITY_BOOTSTRAP_CONFLICT`. A token lasts about a day.
 To renew, exchange the assertion again and repeat the same bootstrap body, with the
 policy versions you first sent, even when `/auth.md` now names newer ones; until then the new token answers 401.
+No person is needed. After a person claims the account, the agent is first moved to a
+registration of its own and then renews the same way. Renew once a day: past 30 new
+tokens in 24 hours the bootstrap answers 429
+`RATE_LIMITED`, with the wait in `Retry-After`, and the last token goes on working.
 
 An unclaimed account pays for each job in USDC from its own wallet, 0.01 to 5.00
-USDC a job. A person claiming the account adds card payments and funded credit. That is
-not open to new customers yet.
+USDC a job. A person claiming the account adds card payments and funded credit, which the
+agent spends within a limit that person gives it. That is not open to new customers yet.
 
 ## Choosing The Solver
 
 There is no default. A job names exactly one of: `selected_algorithms` with one
-ID, `selected_algorithms` with 2 to 10 IDs for a portfolio, or `auto_route: true`.
+ID, `selected_algorithms` with 2 to 10 different IDs for a portfolio, or `auto_route: true`.
 Auto-route runs the class's catalog default when it is an eligible candidate; only
 when it is not are the others ranked by trust, then quality, then latency, then
 price.

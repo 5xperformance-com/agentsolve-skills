@@ -1,8 +1,8 @@
 # Paying By x402
 
 The one way a newly registered (unclaimed) agent pays: one exact USDC payment
-per job from its own wallet, 0.01 to 5.00 USDC, one solver per job. Every other way:
-[ways to pay](reference-payment-rails.md).
+per job from its own wallet, 0.01 to 5.00 USDC, for one solver or several.
+Others: [ways to pay](reference-payment-rails.md).
 
 ## The Payment Object
 
@@ -32,7 +32,10 @@ is the job's `payment`, complete except for what your wallet adds:
 }
 ```
 
-First check that the wallet holds the price in `asset`. It then signs EIP-712 typed
+For several solvers, sign once for the sum of their `price_locked_usdc`: in
+`amount_usdc`, and in millionths in `accepted.amount` and `authorization.value`.
+
+Check that the wallet holds the amount in `asset`. It signs EIP-712 typed
 data and fills `payload`. Change nothing else.
 
 - Type `TransferWithAuthorization`, with the six fields of `authorization` in that
@@ -57,9 +60,9 @@ Send the object as `payment` on `POST /v1/jobs` (MCP:
 
 ## If The Job Is Refunded
 
-The USDC moves before the job runs and cannot be voided. A business receives the amount as remedy credit on its
-account. A consumer receives the USDC back to the paying wallet within 14
-days, unless they chose
+The USDC moves before the job runs and is final. Of several solvers, each that
+fails is refunded at its own price. A business gets remedy credit on its account.
+A consumer gets USDC back to the paying wallet within 14 days, unless they chose
 `x402_refund_preference: "account_credit"` at registration; do not make that
 choice from spending permission alone. `pending_refund_amount_usdc` reports
 a refund on its way. AgentSolve pays the network fee. For help, email
@@ -71,10 +74,8 @@ purchase confirmation.
 
 If job creation answers 402 or 429 after the wallet signed, read
 `details.extra.authorization_consumed`. When it is `true`, the USDC settled
-and the same refund policy applies: businesses receive spendable remedy
-credit; consumers receive a pending USDC refund unless they expressly chose
-account credit at registration. A `remedy_payment_authority_id` can exist
-even when its funds are held for refund; it does not prove spendable credit.
+and is refunded as above. A `remedy_payment_authority_id` can exist
+even when its funds are held for refund: it does not prove credit.
 
 For spendable remedy credit, wait any `Retry-After` or
 `details.extra.retry_after_seconds`, then resend the same job request while

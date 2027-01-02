@@ -158,8 +158,7 @@ A portfolio puts 2 to 10 quoted `solver_admission_id` values in
 `selected_algorithms`. Each member runs on your instance and is verified
 and settled on its own; you keep the best
 ([polling](reference-polling-and-backoff.md)). Its price is the sum of its
-members' prices, and it needs a claimed account paying by account credit
-or trial credit. Prefer it when the record cannot pick one solver for your
+members' prices, paid by x402, account credit or trial credit. Prefer it when the record cannot pick one solver for your
 instance:
 
 - a `head_to_head` cell between two rows with `quality_rank` 1 has both

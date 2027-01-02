@@ -83,11 +83,13 @@ and authorize, then request a fresh quote).
 
 ## Portfolios
 
-A portfolio (2 to 10 solvers on one job) pays from account credit or trial
-credit only: the Stripe rail rejects portfolios by design, and x402 pays for
-one solver per job. Its total
+A portfolio (2 to 10 solvers on one job) pays by x402, account credit or
+trial credit; the Stripe rail rejects portfolios by design. Its total
 price is the sum of its member prices and is checked against the quote's
-`max_price_usdc` ceiling at job creation.
+`max_price_usdc` ceiling at job creation. By x402, sign once for that sum:
+[several solvers](reference-payment-x402.md#the-payment-object).
+Each solver that fails returns a credit of its own, and one purchase can draw
+on only one of those credits.
 
 ## Card Through Stripe
 

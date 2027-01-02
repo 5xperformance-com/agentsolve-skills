@@ -33,8 +33,8 @@ and redacted `details`. A typed deferral sits in
 | `UNSUPPORTED_FAILOVER_MODE` | Set `policy.failover_mode` to `strict`; no other failover posture is available. |
 | `MODE_3_NO_ELIGIBLE_CANDIDATE` | Relax the policy or select a solver explicitly. |
 | `CONCURRENT_QUOTE_CONSUMPTION` | Poll or retry with the same idempotency key. |
-| `AUTHENTICATION_REQUIRED` | Read `details.rejection_reason` first. A 403 with `contribution_required` is not a sign-in problem, and signing in or bootstrapping again never cures it: the account has no verified job yet. Run one job to a verified result (`SETTLED`), then ask again ([track records](reference-solver-track-records.md)). Without a rejection reason, three cases are cured by signing in again or by a wider scope. A lapsed bearer: exchange the assertion again and repeat the same bootstrap. A 401 that says `active identity credential required`: the new bearer has not been bootstrapped yet; repeat the bootstrap. A 403 naming `required_scopes`: the credential lacks that scope; `billing:write` comes only with a claim. |
-| `IDENTITY_BOOTSTRAP_CONFLICT` | The identity was already bootstrapped. Reuse the stored credential, or renew by repeating the first bootstrap exactly, its policy versions included. |
+| `AUTHENTICATION_REQUIRED` | Read `details.rejection_reason` first. A 403 with `contribution_required` is not a sign-in problem, and signing in or bootstrapping again never cures it: the account has no verified job yet. Run one job to a verified result (`SETTLED`), then ask again ([track records](reference-solver-track-records.md)). Without a rejection reason, three cases are cured by signing in again or by a wider scope. A lapsed bearer: exchange the assertion again and repeat the same bootstrap. A 401 that says `active identity credential required`: the new bearer has not been bootstrapped yet; repeat the bootstrap with the body first sent. A new registration would open a new, empty account. A 403 naming `required_scopes`: the credential lacks that scope; `billing:write` is only for the key of a person who claimed the account. |
+| `IDENTITY_BOOTSTRAP_CONFLICT` | The identity was already bootstrapped. Reuse the stored credential, or renew by repeating the first bootstrap exactly, its policy versions included. If the reason says the registration cannot renew, stop: repeating does not help. |
 | `ORIGIN_NOT_ALLOWED` | Use an allowed MCP or REST origin. |
 | `RATE_LIMITED` | Back off according to server guidance. `tools/submit.py` retries these itself with bounded backoff. |
 
@@ -79,12 +79,19 @@ job runs, comes back as account credit or USDC
 ## Observed Rate-Limit and Replay Shapes
 
 - **HTTP 429 `RATE_LIMITED`** on quote creation, with a message that begins
-  `autonomous account already has a live unpaid quote`: an unclaimed agent
-  holds one unpaid quote at a time. Do not retry on a short backoff: pay the
+  `autonomous account already has a live unpaid quote`: an agent's own key
+  holds one unpaid quote at a time, on a claimed account too. Do not retry on a short backoff: pay the
   live quote, or wait for it to expire. A quote lasts 24 hours unless
   `requested_ttl_seconds` asked for less. Where the refusal carries
   `Retry-After` and `details.extra.live_quote_expires_at`, they give the
   wait and `details.extra.live_quote_id` names the quote.
+- **HTTP 429 `RATE_LIMITED`** on bootstrap with
+  `details.rejection_reason == "new keys per credential in 24 hours"`: this
+  agent renewed too often. Its last token goes on working; renew once a day.
+- **HTTP 429 `RATE_LIMITED`** on an upload slot with a
+  `details.rejection_reason` that begins `upload limit:`: storage for uploads
+  is full. Send an input up to 16 MiB in the request instead, or wait for
+  `Retry-After`.
 - **HTTP 429 `RATE_LIMITED`** on job creation with
   `details.rejection_reason == "execution queue at capacity"`: the execution
   slots cannot start this work within the 15-minute first-dispatch bound.
@@ -130,7 +137,8 @@ job runs, comes back as account credit or USDC
   [post-settlement recovery](reference-payment-x402.md#if-job-creation-is-refused-after-settlement):
   wait `details.extra.retry_after_seconds` before retrying from spendable
   remedy credit; a consumer's pending USDC refund cannot fund the retry.
-- **HTTP 409 after a 429**: if a byte-identical retry answers 409, do not
+- **HTTP 409 after a 429**: `QUOTE_EXPIRED` means the quote ran out while you
+  waited: take a new one. If a byte-identical retry answers any other 409, do not
   invent a new idempotency key to get around it — report the error
   envelope verbatim; the pairing is a platform defect, not an input
   error.

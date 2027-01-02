@@ -102,7 +102,7 @@ and the receipt are in `FILE.result.json` under `job.output` and
   expiry and the request key. Sign and re-run without a pause: the signature
   lasts `maxTimeoutSeconds` at most, and the quote must still be open.
 - Routing: default is the quote's default engine. `--portfolio` runs every
-  eligible candidate and needs a claimed account; `--select` takes quoted
+  eligible candidate, at the sum of their prices; `--select` takes quoted
   `solver_admission_id` values, not engine names; `--auto-route` is the
   other explicit mode.
 - See `python tools/solve.py --help` for other flags. `tools/submit.py` drives

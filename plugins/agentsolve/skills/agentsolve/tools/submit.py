@@ -13,7 +13,8 @@ default is the document's own directory.
 The quote remains authoritative for every rail. The tool signs nothing: when
 x402 is the only way to pay, it writes the quote's payment template to
 `STEM.x402.json` and exits with status 3; have your wallet sign it and re-run
-the same command with `--x402-payment FILE`. Review-gated rails require their
+the same command with `--x402-payment FILE`. The template asks for the summed
+price of the solvers this run picks. Review-gated rails require their
 documented quote payloads; this helper never invents them.
 
 Every quote asks for a 15-minute lifetime (`--quote-ttl-seconds`): an
@@ -48,8 +49,8 @@ member starts). If the cohort terminalizes with fewer than N settled
 members, or any ranked member's evidence cannot be written, the command
 fails without a headline answer: a "best" drawn from a silently reduced
 subset is not evidence. The job price multiplies by the cohort size, and
-portfolio jobs pay from account credit or trial credit only; the Stripe
-rail rejects portfolios by design.
+portfolio jobs pay by x402 (one signature for the sum), account credit or
+trial credit; the Stripe rail rejects portfolios by design.
 
 Quote constraints: `--time-budget-ms N` buys the engines a solve-time
 budget (the quote echoes the effective hints it bound), and
@@ -93,12 +94,15 @@ for large cohorts or pass --max-price-usdc).
 from __future__ import annotations
 
 import argparse
+import copy
 import hashlib
 import json
 import os
 import random
+import re
 import sys
 import time
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -119,6 +123,12 @@ DEFAULT_QUOTE_TTL_SECONDS = 900
 MIN_QUOTE_TTL_SECONDS = 60
 # Exit status when the only thing a run still needs is an x402 signature.
 X402_HANDOFF_EXIT_CODE = 3
+# On chain, USDC amounts are whole numbers of a millionth of a USDC.
+USDC_BASE_UNITS = 1_000_000
+# Refusals that mean account credit is too small for this purchase.
+_CREDIT_TOO_SMALL = re.compile(
+    r"insufficient_available_account_credit|\w+_cap_exceeded(?::[\d.]+)?"
+)
 
 
 class FundingError(SystemExit):
@@ -126,7 +136,7 @@ class FundingError(SystemExit):
 
 
 class X402PaymentRequired(SystemExit):
-    """The quote is payable by x402 only; the caller's wallet must sign."""
+    """Only x402 can pay for this run; the caller's wallet must sign."""
 
     def __init__(
         self,
@@ -588,8 +598,8 @@ def funding_failure_message(
         )
     if cohort_size > 1 and "stripe" in available:
         lines.append(
-            "portfolio jobs pay from account credit or trial credit; the "
-            "Stripe rail rejects portfolios by design — fund account credit "
+            "portfolio jobs pay by x402, account credit or trial credit; the "
+            "Stripe rail rejects portfolios by design — pay by one of those "
             "or submit a single candidate"
         )
     return "\n".join(lines)
@@ -603,6 +613,38 @@ def _available_x402_option(quote: dict[str, Any]) -> dict[str, Any] | None:
         if isinstance(option, dict) and option.get("rail") == "x402" and option.get("available"):
             return option
     return None
+
+
+def with_x402_total(quote: dict[str, Any], routing_body: dict[str, Any]) -> dict[str, Any]:
+    """The quote, its x402 option asking for what the chosen solvers cost.
+
+    The option is written for one solver at the quote's price. The server
+    accepts only the exact sum of the chosen solvers' locked prices.
+    """
+    chosen = routing_body.get("selected_algorithms") or []
+    prices = {
+        candidate.get("solver_admission_id"): candidate.get("price_locked_usdc")
+        for candidate in quote.get("candidates", [])
+        if isinstance(candidate, dict)
+    }
+    if not chosen or any(prices.get(admission_id) is None for admission_id in chosen):
+        return quote
+    total = _usdc_sum([prices[admission_id] for admission_id in chosen])
+    if total is None:
+        return quote
+    priced = copy.deepcopy(quote)
+    option = _available_x402_option(priced)
+    payment = ((option or {}).get("instructions") or {}).get("payment_object")
+    if isinstance(payment, dict):
+        units = str(int(Decimal(total) * USDC_BASE_UNITS))
+        payload = payment.get("payment_payload") or {}
+        payment["amount_usdc"] = total
+        if isinstance(payload.get("accepted"), dict):
+            payload["accepted"]["amount"] = units
+        authorization = (payload.get("payload") or {}).get("authorization")
+        if isinstance(authorization, dict):
+            authorization["value"] = units
+    return priced
 
 
 def signed_x402_file(routing: argparse.Namespace) -> Path | None:
@@ -621,7 +663,7 @@ def _read_x402_payment(payment_file: Path) -> Any:
 
 
 def supplied_x402_payment(
-    payment_file: Path, option: dict[str, Any] | None, *, cohort_size: int
+    payment_file: Path, option: dict[str, Any] | None
 ) -> dict[str, Any]:
     """The job's x402 payment, from the payload the caller's wallet signed.
 
@@ -633,11 +675,6 @@ def supplied_x402_payment(
     if option is None:
         raise FundingError(
             "an x402 payment was supplied, but this quote does not offer x402"
-        )
-    if cohort_size > 1:
-        raise FundingError(
-            "x402 pays for one solver per job; a portfolio pays from account "
-            "credit or trial credit"
         )
     supplied = _read_x402_payment(payment_file)
     if isinstance(supplied, dict) and isinstance(supplied.get("payment_object"), dict):
@@ -670,9 +707,7 @@ def resolve_payment(
         if isinstance(option, dict) and option.get("available")
     }
     if x402_payment_file is not None:
-        return supplied_x402_payment(
-            x402_payment_file, available.get("x402"), cohort_size=cohort_size
-        )
+        return supplied_x402_payment(x402_payment_file, available.get("x402"))
     if "account_credit" in available:
         option = available["account_credit"]
         payment_object = (option.get("instructions") or {}).get("payment_object") or {}
@@ -1063,6 +1098,7 @@ def _create_job_with_funding(
             f"the cohort size ({cohort_size}); omit it to wait for the whole "
             "cohort"
         )
+    quote = with_x402_total(quote, routing_body)
     signed_x402 = signed_x402_file(routing)
     try:
         payment = resolve_payment(
@@ -1135,7 +1171,7 @@ def _create_job_with_funding(
             )
             return job, candidate, faucet_routing, f"faucet ({program_id})"
         x402_option = _available_x402_option(quote)
-        if x402_option is not None and cohort_size <= 1 and signed_x402 is None:
+        if x402_option is not None and signed_x402 is None:
             # The quote is payable, only not by this tool: hand the exact
             # payment to the caller's wallet instead of failing.
             raise X402PaymentRequired(
@@ -1166,6 +1202,22 @@ def _create_job_with_funding(
                 "ceiling at job creation — re-run with --max-price-usdc at or "
                 "above the cohort total (or export AGENTSOLVE_MAX_PRICE_USDC; "
                 "default 1.00), or narrow the cohort with --select"
+            ) from exc
+        # The quote checks credit against one solver's price, so credit it
+        # offers can still be too small for the solvers this run chose.
+        too_small = _CREDIT_TOO_SMALL.search(str(exc))
+        x402_option = _available_x402_option(quote)
+        if (
+            too_small is not None
+            and x402_option is not None
+            and (payment or {}).get("rail") == "account_credit"
+        ):
+            raise X402PaymentRequired(
+                "account credit does not cover this purchase "
+                f"({too_small.group()}), and nothing was charged",
+                quote=quote,
+                option=x402_option,
+                key=key,
             ) from exc
         raise
     rail = payment["rail"] if payment else "none required (requires_payment=false)"
@@ -1207,11 +1259,12 @@ def write_x402_handoff(
         + "\n",
         encoding="utf-8",
     )
+    reason = str(handoff) or "this quote is payable by x402 only"
     return X402PaymentRequired(
-        f"{stem}: this quote is payable by x402 only, and this tool does not "
-        f"sign payments. The payment template is in {handoff_path}. Have your "
-        "wallet sign the USDC transfer authorization it describes, valid for "
-        "no longer than its maxTimeoutSeconds and ending before the quote "
+        f"{stem}: {reason}. This tool does not sign payments. The payment "
+        f"template is in {handoff_path}. Have your wallet sign the USDC "
+        "transfer authorization it describes, valid for no longer than its "
+        "maxTimeoutSeconds and ending before the quote "
         f"expires ({expires_at}). Write the signed payment_payload back into "
         "that file, then re-run the same command with --x402-payment "
         f"{handoff_path}.",
@@ -1903,7 +1956,7 @@ def build_parser() -> argparse.ArgumentParser:
             "run every eligible candidate on the quote (cohort cap 10), "
             "write one attributed result artifact per settled member, and "
             "emit the best by objective sense; price multiplies by cohort "
-            "size. Pays from account credit or trial credit only."
+            "size. Pays by x402, account credit or trial credit."
         ),
     )
     mode.add_argument(

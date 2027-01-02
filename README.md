@@ -23,7 +23,7 @@ plugins/agentsolve/skills/agentsolve/
 ```
 
 The package is generated from AgentSolve's governed adoption corpus and versioned with the
-canonical problem language it teaches (current adoption version: 0.29.0).
+canonical problem language it teaches (current adoption version: 0.30.0).
 
 ## Install
 
